@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import {
+    ArrowLeft,
     ArrowRight,
     CircleNotch,
     WarningCircle,
@@ -318,9 +319,13 @@ const AuthPage = () => {
                                     Money Lender
                                 </span>
                             </Link>
-                            <span className="text-[11px] font-medium text-[#A5AEC0]">
-                                {isSignUp ? 'New Workspace' : 'Workspace'}
-                            </span>
+                            <Link
+                                to="/"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#343B50]/65 hover:bg-[#343B50] border border-[#46516A]/70 hover:border-[#35C3D2]/60 text-xs font-medium text-[#C3CBE0] hover:text-[#F5F7FA] transition-all group"
+                            >
+                                <ArrowLeft size={13} weight="bold" className="text-[#35C3D2] group-hover:-translate-x-0.5 transition-transform" />
+                                <span>Back to Home</span>
+                            </Link>
                         </div>
 
                         {/* Center Form Body */}
