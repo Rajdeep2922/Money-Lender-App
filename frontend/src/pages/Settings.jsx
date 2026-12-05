@@ -19,6 +19,11 @@ import { useLender, useUpdateLender } from '../hooks/useLender';
 import { PageLoader } from '../components/common/LoadingSpinner';
 import LoanPolicySettings from './Settings/LoanPolicySettings';
 import LegalCenter from './Settings/LegalCenter';
+import {
+    staggerContainerVariants as containerVariants,
+    staggerHeaderVariants as headerVariants,
+    staggerItemVariants as itemVariants,
+} from '../components/common/PageReveal';
 
 const Settings = () => {
     const [activeTab, setActiveTab] = useState('profile');
@@ -44,16 +49,16 @@ const Settings = () => {
             variants={containerVariants}
             className="max-w-7xl mx-auto space-y-6 px-4 sm:px-6"
         >
-            <div>
+            <motion.div variants={headerVariants}>
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
                 <p className="text-gray-500 dark:text-gray-400 mt-1">
                     Manage your lending business configuration and preferences
                 </p>
-            </div>
+            </motion.div>
 
             <div className="flex flex-col lg:flex-row gap-6">
                 {/* Sidebar Navigation */}
-                <div className="lg:w-64 flex-shrink-0">
+                <motion.div variants={itemVariants} className="lg:w-64 flex-shrink-0">
                     <nav className="bg-white dark:bg-surface-elevated rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-2 lg:sticky lg:top-4 shadow-xs">
                         <div className="space-y-1">
                             {tabs.map((tab) => {
@@ -94,10 +99,10 @@ const Settings = () => {
                             })}
                         </div>
                     </nav>
-                </div>
+                </motion.div>
 
                 {/* Content Area */}
-                <div className="flex-1 min-w-0">
+                <motion.div variants={itemVariants} className="flex-1 min-w-0">
                     <div className="bg-white dark:bg-surface-elevated rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-7 shadow-xs">
                         {activeTab === 'profile' && <ProfileSettings />}
                         {activeTab === 'preferences' && <PreferenceSettings />}
@@ -106,7 +111,7 @@ const Settings = () => {
                         {activeTab === 'loan-policy' && <LoanPolicySettings />}
                         {activeTab === 'legal' && <LegalCenter />}
                     </div>
-                </div>
+                </motion.div>
             </div>
         </motion.div>
     );

@@ -57,11 +57,20 @@ import NotificationBadge from '../components/notifications/NotificationBadge';
 
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 8 },
+  hidden: (i = 0) =>
+    i === 0
+      ? { opacity: 0, y: 8, filter: 'blur(6px)' }
+      : { opacity: 0, y: 14, scale: 0.985, filter: 'blur(4px)' },
   visible: (i = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.03, duration: 0.25, ease: [0.22, 1, 0.36, 1] }
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: {
+      delay: i * 0.065,
+      duration: i === 0 ? 0.34 : 0.36,
+      ease: [0.22, 1, 0.36, 1],
+    },
   }),
 };
 

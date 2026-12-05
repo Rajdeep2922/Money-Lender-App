@@ -4,29 +4,24 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Navbar from './Navbar';
 import BrandLogo from './BrandLogo';
 
-// Transitions.dev — Page Side-by-Side / Route Transition (08-page-side-by-side.md)
-// 250ms smooth rise with subtle blur entrance; quiet 120ms exit to prevent layout drag
+// Transitions.dev — Fast exit so new page's header blur + staggered card cascade can lead cleanly
 const pageVariants = {
     initial: {
         opacity: 0,
-        y: 6,
-        filter: 'blur(2px)',
     },
     animate: {
         opacity: 1,
-        y: 0,
-        filter: 'blur(0px)',
         transition: {
-            duration: 0.25,
+            duration: 0.14,
             ease: [0.22, 1, 0.36, 1],
         },
     },
     exit: {
         opacity: 0,
         y: -4,
-        filter: 'blur(1px)',
+        filter: 'blur(2px)',
         transition: {
-            duration: 0.12,
+            duration: 0.1,
             ease: [0.4, 0, 0.2, 1],
         },
     },
@@ -44,6 +39,26 @@ export const Layout = () => {
             return 'done';
         }
     });
+
+    // Preload primary sidebar route chunks on idle so first tab switches never stall on Suspense
+    useEffect(() => {
+        const preloadRoutes = () => {
+            import('../../pages/Customers/CustomerList');
+            import('../../pages/Loans/LoanList');
+            import('../../pages/Payments/PaymentList');
+            import('../../pages/Invoices/InvoiceList');
+            import('../../pages/LoanRequests/IncomingRequests');
+            import('../../pages/Public/LoanCalculator');
+            import('../../pages/Settings');
+        };
+
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            const id = window.requestIdleCallback(preloadRoutes, { timeout: 1500 });
+            return () => window.cancelIdleCallback(id);
+        }
+        const t = setTimeout(preloadRoutes, 600);
+        return () => clearTimeout(t);
+    }, []);
 
     // 3-stage post-login sequence: center (420ms) -> glide to top-left (550ms) -> iris reveal (1000ms) -> done
     useEffect(() => {

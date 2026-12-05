@@ -9,29 +9,12 @@ import { TableSkeleton } from '../../components/common/Skeletons';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { InputClear } from '../../components/common/InputClear';
 import { formatPhone } from '../../utils/formatters';
-
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.05,
-            delayChildren: 0.04
-        }
-    },
-};
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 12 },
-    visible: {
-        opacity: 1,
-        y: 0,
-        transition: {
-            duration: 0.22,
-            ease: [0.25, 0.46, 0.45, 0.94]
-        }
-    },
-};
+import {
+    staggerContainerVariants as containerVariants,
+    staggerHeaderVariants as headerVariants,
+    staggerItemVariants as itemVariants,
+    DataCrossfade,
+} from '../../components/common/PageReveal';
 
 const STATUS_TABS = [
     { id: '', label: 'All Borrowers' },
@@ -79,15 +62,6 @@ export const CustomerList = () => {
         }
     };
 
-    if (isLoading && !data) return <TableSkeleton columns={4} rows={8} />;
-    if (error) return (
-        <div className="card p-8 text-center text-red-500 border border-red-200 dark:border-red-900/30">
-            <p className="font-medium">Failed to load customers</p>
-            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{error.message}</p>
-            <button onClick={handleRefresh} className="btn btn-secondary btn-sm mt-4">Retry</button>
-        </div>
-    );
-
     const { customers = [], pagination = {} } = data || {};
 
     return (
@@ -98,7 +72,7 @@ export const CustomerList = () => {
             className="space-y-6"
         >
             {/* Header */}
-            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <motion.div variants={headerVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Customers</h1>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -165,7 +139,20 @@ export const CustomerList = () => {
             </motion.div>
 
             {/* Customer List Container */}
-            <motion.div variants={itemVariants} className="bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl overflow-hidden shadow-sm">
+            <motion.div variants={itemVariants}>
+                <DataCrossfade
+                    isLoading={isLoading && !data}
+                    error={error}
+                    skeleton={<TableSkeleton columns={4} rows={8} />}
+                    errorFallback={
+                        <div className="card p-8 text-center text-red-500 border border-red-200 dark:border-red-900/30">
+                            <p className="font-medium">Failed to load customers</p>
+                            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{error?.message}</p>
+                            <button onClick={handleRefresh} className="btn btn-secondary btn-sm mt-4">Retry</button>
+                        </div>
+                    }
+                >
+                    <div className="bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl overflow-hidden shadow-sm">
                 {customers.length === 0 ? (
                     <div className="p-16 text-center max-w-sm mx-auto">
                         <div className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3">
@@ -241,6 +228,8 @@ export const CustomerList = () => {
                         ))}
                     </div>
                 )}
+                    </div>
+                </DataCrossfade>
             </motion.div>
 
             {/* Pagination */}

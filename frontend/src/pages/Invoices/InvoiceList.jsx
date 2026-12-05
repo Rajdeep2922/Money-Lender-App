@@ -7,30 +7,12 @@ import { useInvoices, useGenerateInvoices, useDownloadInvoice, useDeleteInvoice,
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { TableSkeleton, CardSkeleton } from '../../components/common/Skeletons';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
-
-// Defined outside component to prevent recreation on every render (matches PaymentList pattern)
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.06,
-            delayChildren: 0.05,
-        },
-    },
-};
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: {
-        opacity: 1,
-        y: 0,
-        transition: {
-            duration: 0.25,
-            ease: [0.25, 0.46, 0.45, 0.94],
-        },
-    },
-};
+import {
+    staggerContainerVariants as containerVariants,
+    staggerHeaderVariants as headerVariants,
+    staggerItemVariants as itemVariants,
+    DataCrossfade,
+} from '../../components/common/PageReveal';
 
 const InvoiceList = () => {
     const queryClient = useQueryClient();
@@ -66,25 +48,6 @@ const InvoiceList = () => {
     };
 
     // Only show skeleton on true first load (no cached data) — matches PaymentList pattern
-    if (isLoading && !data) {
-        return (
-            <div className="space-y-6">
-                <div className="flex justify-between items-center">
-                    <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-48 animate-pulse"></div>
-                    <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-32 animate-pulse"></div>
-                </div>
-                <div className="md:hidden">
-                    <CardSkeleton count={3} />
-                </div>
-                <div className="hidden md:block">
-                    <TableSkeleton columns={7} rows={5} />
-                </div>
-            </div>
-        );
-    }
-
-    if (error) return <div className="text-red-500 text-center p-8">Error: {error.message}</div>;
-
     // Filter to show ONLY paid/partial invoices (Receipts)
     const invoices = (data?.invoices || []).filter(inv => inv.amountPaid > 0 || inv.status === 'paid');
 
@@ -104,7 +67,7 @@ const InvoiceList = () => {
             className="space-y-6"
         >
             {/* Header */}
-            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <motion.div variants={headerVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Billing &amp; Invoices</h1>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Manage monthly EMI billing and receipts for your customers</p>
@@ -119,8 +82,24 @@ const InvoiceList = () => {
                 </button>
             </motion.div>
 
-            {/* Mobile View (Cards) */}
-            <motion.div variants={itemVariants} className="grid grid-cols-1 gap-3 md:hidden">
+            <motion.div variants={itemVariants}>
+                <DataCrossfade
+                    isLoading={isLoading && !data}
+                    error={error}
+                    skeleton={
+                        <>
+                            <div className="md:hidden">
+                                <CardSkeleton count={3} />
+                            </div>
+                            <div className="hidden md:block">
+                                <TableSkeleton columns={7} rows={5} />
+                            </div>
+                        </>
+                    }
+                    errorFallback={<div className="text-red-500 text-center p-8">Error: {error?.message}</div>}
+                >
+                    {/* Mobile View (Cards) */}
+                    <div className="grid grid-cols-1 gap-3 md:hidden">
                 {invoices.map((invoice) => (
                     <div key={invoice._id} className="bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-4 space-y-3 shadow-xs">
                         <div className="flex justify-between items-start">
@@ -182,10 +161,10 @@ const InvoiceList = () => {
                         <p>No invoices found.</p>
                     </div>
                 )}
-            </motion.div>
+            </div>
 
             {/* Desktop View (Table) */}
-            <motion.div variants={itemVariants} className="bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl overflow-hidden hidden md:block shadow-xs">
+            <div className="bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl overflow-hidden hidden md:block shadow-xs">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                         <thead>
@@ -267,6 +246,9 @@ const InvoiceList = () => {
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+                </DataCrossfade>
             </motion.div>
 
             {/* Delete Confirmation Modal */}

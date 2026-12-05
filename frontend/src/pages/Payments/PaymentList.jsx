@@ -9,29 +9,12 @@ import { TableSkeleton } from '../../components/common/Skeletons';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { InputClear } from '../../components/common/InputClear';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.05,
-            delayChildren: 0.04
-        }
-    },
-};
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 12 },
-    visible: {
-        opacity: 1,
-        y: 0,
-        transition: {
-            duration: 0.22,
-            ease: [0.25, 0.46, 0.45, 0.94]
-        }
-    },
-};
+import {
+    staggerContainerVariants as containerVariants,
+    staggerHeaderVariants as headerVariants,
+    staggerItemVariants as itemVariants,
+    DataCrossfade,
+} from '../../components/common/PageReveal';
 
 export const PaymentList = () => {
     const [searchInput, setSearchInput] = useState('');
@@ -68,14 +51,6 @@ export const PaymentList = () => {
         }
     };
 
-    if (isLoading && !data) return <TableSkeleton columns={7} rows={8} />;
-    if (error) return (
-        <div className="card p-8 text-center text-red-500 border border-red-200 dark:border-red-900/30">
-            <p className="font-medium">Failed to load payments</p>
-            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{error.message}</p>
-        </div>
-    );
-
     const { payments = [], pagination = {} } = data || {};
 
     return (
@@ -86,7 +61,7 @@ export const PaymentList = () => {
             className="space-y-6"
         >
             {/* Header */}
-            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <motion.div variants={headerVariants} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Payments</h1>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -138,8 +113,20 @@ export const PaymentList = () => {
                 </div>
             </motion.div>
 
-            {/* Desktop Table View (Hidden on mobile < 768px) */}
-            <motion.div variants={itemVariants} className="hidden md:block table-container bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl overflow-hidden shadow-sm">
+            <motion.div variants={itemVariants} className="space-y-6">
+                <DataCrossfade
+                    isLoading={isLoading && !data}
+                    error={error}
+                    skeleton={<TableSkeleton columns={7} rows={8} />}
+                    errorFallback={
+                        <div className="card p-8 text-center text-red-500 border border-red-200 dark:border-red-900/30">
+                            <p className="font-medium">Failed to load payments</p>
+                            <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">{error?.message}</p>
+                        </div>
+                    }
+                >
+                    {/* Desktop Table View (Hidden on mobile < 768px) */}
+                    <div className="hidden md:block table-container bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl overflow-hidden shadow-sm">
                 <table className="table w-full text-left border-collapse">
                     <thead>
                         <tr className="border-b border-hairline-light dark:border-hairline-dark text-xs uppercase tracking-wider text-gray-400 dark:text-gray-500 bg-gray-50/50 dark:bg-surface-deep/40">
@@ -218,7 +205,7 @@ export const PaymentList = () => {
                         )}
                     </tbody>
                 </table>
-            </motion.div>
+            </div>
 
             {/* Mobile Touch-Friendly Card Stream (Visible only on screens < 768px) */}
             <motion.div variants={itemVariants} className="md:hidden space-y-3">
@@ -314,6 +301,9 @@ export const PaymentList = () => {
                     </button>
                 </motion.div>
             )}
+
+                </DataCrossfade>
+            </motion.div>
 
             {/* Delete Confirmation Modal */}
             <ConfirmModal

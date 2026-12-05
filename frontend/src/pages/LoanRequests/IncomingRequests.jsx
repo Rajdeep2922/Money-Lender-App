@@ -7,6 +7,12 @@ import useNotificationStore from '../../store/notificationStore';
 import { useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { MessageSquare, Check, X, Phone, Inbox } from 'lucide-react';
+import {
+    staggerContainerVariants as containerVariants,
+    staggerHeaderVariants as headerVariants,
+    staggerItemVariants as itemVariants,
+    DataCrossfade,
+} from '../../components/common/PageReveal';
 
 const STATUS_CONFIG = {
     pending: {
@@ -26,28 +32,7 @@ const STATUS_CONFIG = {
     },
 };
 
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.05,
-            delayChildren: 0.03,
-        },
-    },
-};
 
-const itemVariants = {
-    hidden: { opacity: 0, y: 12 },
-    visible: {
-        opacity: 1,
-        y: 0,
-        transition: {
-            duration: 0.22,
-            ease: [0.25, 0.46, 0.45, 0.94],
-        },
-    },
-};
 
 /**
  * IncomingRequests — Lender views and responds to loan requests
@@ -83,38 +68,6 @@ const IncomingRequests = () => {
 
     const requests = data || [];
 
-    // Skeleton loader
-    if (isLoading && !data) {
-        return (
-            <div className="space-y-6">
-                <div>
-                    <div className="h-7 bg-gray-200 dark:bg-surface-border rounded-lg w-48 animate-pulse mb-2" />
-                    <div className="h-4 bg-gray-100 dark:bg-surface-elevated rounded-lg w-72 animate-pulse" />
-                </div>
-                <div className="space-y-3">
-                    {[...Array(4)].map((_, i) => (
-                        <div key={i} className="bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl h-32 animate-pulse" />
-                    ))}
-                </div>
-            </div>
-        );
-    }
-
-    if (isError) {
-        return (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-                <span className="text-3xl">⚠️</span>
-                <p className="text-gray-600 dark:text-gray-400 text-sm">Failed to load loan requests.</p>
-                <button
-                    onClick={refetch}
-                    className="text-primary hover:text-primary-hover text-sm font-medium underline underline-offset-4"
-                >
-                    Retry
-                </button>
-            </div>
-        );
-    }
-
     return (
         <motion.div
             variants={containerVariants}
@@ -123,17 +76,38 @@ const IncomingRequests = () => {
             className="space-y-6"
         >
             {/* Header */}
-            <motion.div variants={itemVariants}>
+            <motion.div variants={headerVariants}>
                 <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Loan Requests</h1>
                 <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Review incoming financing inquiries from prospective borrowers.</p>
             </motion.div>
 
             {/* Content */}
-            {requests.length === 0 ? (
-                <motion.div
-                    variants={itemVariants}
-                    className="flex flex-col items-center justify-center py-20 text-center bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl"
+            <motion.div variants={itemVariants}>
+                <DataCrossfade
+                    isLoading={isLoading && !data}
+                    error={isError}
+                    skeleton={
+                        <div className="space-y-3">
+                            {[...Array(4)].map((_, i) => (
+                                <div key={i} className="bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl h-32 animate-pulse" />
+                            ))}
+                        </div>
+                    }
+                    errorFallback={
+                        <div className="flex flex-col items-center gap-3 py-16 text-center">
+                            <span className="text-3xl">⚠️</span>
+                            <p className="text-gray-600 dark:text-gray-400 text-sm">Failed to load loan requests.</p>
+                            <button
+                                onClick={refetch}
+                                className="text-primary hover:text-primary-hover text-sm font-medium underline underline-offset-4"
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    }
                 >
+                    {requests.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-20 text-center bg-white dark:bg-surface-elevated border border-hairline-light dark:border-hairline-dark rounded-2xl">
                     <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-surface-border flex items-center justify-center text-gray-400 mb-3">
                         <Inbox className="w-6 h-6" />
                     </div>
@@ -141,9 +115,9 @@ const IncomingRequests = () => {
                     <p className="text-gray-500 dark:text-gray-400 text-xs mt-1 max-w-sm">
                         Borrower applications will show up here as soon as they submit a financing request through your public lender portal.
                     </p>
-                </motion.div>
+                </div>
             ) : (
-                <motion.div variants={itemVariants} className="space-y-3">
+                <div className="space-y-3">
                     {requests.map((req) => {
                         const status = STATUS_CONFIG[req.status] || STATUS_CONFIG.pending;
                         const isPending = req.status === 'pending';
@@ -240,8 +214,10 @@ const IncomingRequests = () => {
                             </div>
                         );
                     })}
-                </motion.div>
+                </div>
             )}
+                </DataCrossfade>
+            </motion.div>
         </motion.div>
     );
 };
