@@ -2168,6 +2168,50 @@ input:-webkit-autofill:active {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.fintech-auth-input-icon {
+  padding-left: 2.5rem;
+}
+
+.fintech-auth-input-eye {
+  padding-right: 2.5rem;
+}
+
+/* Dribbble-matched Dark FinTech Auth Inputs */
+.auth-dark-input {
+  width: 100%;
+  height: 2.65rem;
+  padding: 0 0.875rem;
+  background-color: #343B50;
+  border: 1px solid #46516A;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: #F5F7FA;
+  outline: none;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.auth-dark-input:hover:not(:disabled) {
+  border-color: #596787;
+}
+
+.auth-dark-input:focus {
+  border-color: #35C3D2;
+  box-shadow: 0 0 0 3px rgba(53, 195, 210, 0.16);
+}
+
+.auth-dark-input::placeholder {
+  color: #8A95AC;
+}
+
+.auth-dark-input-icon {
+  padding-left: 2.5rem;
+}
+
+.auth-dark-input-eye {
+  padding-right: 2.5rem;
+}
+
 .dark .fintech-auth-input {
   background-color: #16181A;
   border-color: rgba(255, 255, 255, 0.14);
@@ -2176,8 +2220,8 @@ input:-webkit-autofill:active {
 }
 
 .fintech-auth-input:focus {
-  border-color: #494FDF;
-  box-shadow: 0 0 0 3px rgba(73, 79, 223, 0.15);
+  border-color: #0c0d12;
+  box-shadow: 0 0 0 3px rgba(12, 13, 18, 0.1);
 }
 
 .dark .fintech-auth-input:focus {

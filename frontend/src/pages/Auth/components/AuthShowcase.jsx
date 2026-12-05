@@ -1,158 +1,290 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { TrendUp, Users, CreditCard, ChartBar, CheckCircle } from '@phosphor-icons/react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+    CheckCircle,
+    FileText,
+    Users,
+    Receipt,
+    Clock,
+    ShieldCheck,
+} from '@phosphor-icons/react';
+
+const EASE_OUT_EXPO = [0.22, 1, 0.36, 1];
 
 /**
- * AuthShowcase — High-Craft Financial Showcase
- * Features the three financial overview cards (Total Disbursed, Monthly Repayment Pace, and Recent Disbursals)
- * with refined, authentic typography and seamless Light & Dark theme harmonization.
+ * AuthShowcase — Editorial Dark Ink Showcase with Real Product Preview
+ * Replaces generic KPI mockup cards with the actual dashboard workspace preview,
+ * adapting dynamically between Lender Login, Borrower Portal, and Registration.
  */
-const AuthShowcase = () => {
+const AuthShowcase = ({ mode = 'login', role = 'lender' }) => {
+    const viewKey = mode === 'register' ? 'register' : `login-${role}`;
+
     return (
-        <div className="relative h-full w-full bg-gradient-to-br from-[#eaf2fc] via-[#e4eefb] to-[#d8e7f8] dark:from-[#000000] dark:via-[#090a0f] dark:to-[#000000] text-[#17191F] dark:text-white flex flex-col justify-between p-8 xl:p-12 overflow-hidden border-l border-[#c9dcfa] dark:border-white/[0.08] transition-colors duration-200">
-            {/* Subtle Ambient Lighting */}
+        <div className="relative h-full w-full bg-[#0c0d12] text-white flex flex-col justify-between p-8 xl:p-12 overflow-hidden border-l border-white/[0.08]">
+            {/* Subtle Architectural Grid + Deep Blue Spotlight */}
             <div
-                className="absolute top-1/4 -right-20 w-[420px] h-[420px] bg-[#494FDF]/10 dark:bg-[#494FDF]/15 rounded-full blur-[120px] pointer-events-none"
                 aria-hidden="true"
+                className="absolute inset-0 pointer-events-none opacity-[0.07]"
+                style={{
+                    backgroundImage:
+                        'linear-gradient(to right, rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.4) 1px, transparent 1px)',
+                    backgroundSize: '44px 44px',
+                }}
             />
             <div
-                className="absolute -bottom-20 left-10 w-[360px] h-[360px] bg-[#d2e2fa]/60 dark:bg-[#494FDF]/10 rounded-full blur-[100px] pointer-events-none"
                 aria-hidden="true"
+                className="absolute -top-24 -right-24 w-[460px] h-[460px] rounded-full bg-[#2563EB]/20 blur-[130px] pointer-events-none"
+            />
+            <div
+                aria-hidden="true"
+                className="absolute -bottom-32 -left-16 w-[380px] h-[380px] rounded-full bg-[#2563EB]/10 blur-[120px] pointer-events-none"
             />
 
-            {/* Top Showcase Header */}
-            <div className="relative z-10 max-w-md">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#d2e2fa] dark:bg-white/[0.05] border border-[#bcd2f5] dark:border-white/[0.08] backdrop-blur-md mb-5">
-                    <span className="w-2 h-2 rounded-full bg-[#494FDF] animate-pulse" />
-                    <span className="text-[11px] font-semibold tracking-wider uppercase text-[#2f349f] dark:text-gray-300">
-                        Portfolio Overview
-                    </span>
-                </div>
-
-                <h2 className="text-2xl xl:text-3xl font-bold tracking-tight text-[#0c0d12] dark:text-white leading-tight">
-                    Your lending business. <br />
-                    <span className="text-[#657085] dark:text-gray-400">Under complete control.</span>
-                </h2>
-                <p className="mt-2 text-sm text-[#657085] dark:text-gray-400 leading-relaxed">
-                    Automated ledger tracking, organized borrower accounts, and transparent repayment records.
-                </p>
-            </div>
-
-            {/* Center: Financial Showcase Cards */}
-            <div className="relative z-10 my-6 flex flex-col gap-4 max-w-md w-full">
-                {/* Card 1: Total Loans Disbursed */}
+            {/* Top Editorial Header */}
+            <AnimatePresence mode="wait">
                 <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35 }}
-                    className="p-5 rounded-2xl bg-white/95 dark:bg-[#16181A] border border-[#c9dcfa] dark:border-white/[0.08] shadow-[0_12px_36px_rgba(73,79,223,0.06)] dark:shadow-2xl relative overflow-hidden"
+                    key={`${viewKey}-header`}
+                    initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
+                    transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
+                    className="relative z-10 max-w-lg"
                 >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-[#eef2fd] dark:bg-white/[0.06] border border-[#dcdefb] dark:border-white/[0.08] flex items-center justify-center text-[#494FDF] dark:text-[#4F55F1]">
-                                <CreditCard size={18} weight="bold" />
-                            </div>
-                            <span className="text-xs font-semibold text-[#17191F] dark:text-gray-300 tracking-wide">
-                                Total Loans Disbursed
-                            </span>
-                        </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                            <TrendUp size={11} weight="bold" />
-                            +14.2% MoM
-                        </span>
+                    <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400 mb-3">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                        {mode === 'register'
+                            ? 'Workspace Setup'
+                            : role === 'borrower'
+                            ? 'Borrower Portal'
+                            : 'Lender Console'}
                     </div>
 
-                    <div className="mt-3.5 flex items-baseline gap-2">
-                        <span className="text-2xl xl:text-3xl font-bold text-[#0c0d12] dark:text-white tracking-tight">
-                            ₹14,28,500
-                        </span>
-                        <span className="text-xs text-[#657085] dark:text-gray-500 font-medium">active portfolio</span>
-                    </div>
+                    <h2 className="text-2xl xl:text-[32px] font-bold tracking-tight text-white leading-[1.15]">
+                        {mode === 'register' ? (
+                            <>
+                                Launch your lending desk <br />
+                                <span className="text-slate-400">in under two minutes.</span>
+                            </>
+                        ) : role === 'borrower' ? (
+                            <>
+                                Clear loan tracking <br />
+                                <span className="text-slate-400">for every borrower.</span>
+                            </>
+                        ) : (
+                            <>
+                                Your lending workspace, <br />
+                                <span className="text-slate-400">built for clarity.</span>
+                            </>
+                        )}
+                    </h2>
 
-                    <div className="mt-3 pt-3 border-t border-[#eef2f7] dark:border-white/[0.06] flex items-center justify-between text-xs text-[#657085] dark:text-gray-400">
-                        <span className="flex items-center gap-1.5">
-                            <Users size={14} className="text-[#657085] dark:text-gray-400" />
-                            <span>Active Borrowers: <strong className="text-[#17191F] dark:text-gray-200">128</strong></span>
-                        </span>
-                        <span>Outstanding: <strong className="text-[#17191F] dark:text-gray-200">₹4,12,000</strong></span>
-                    </div>
+                    <p className="mt-2.5 text-sm text-slate-400 leading-relaxed max-w-md">
+                        {mode === 'register'
+                            ? 'Create your account once to manage borrowers, issue loans, and generate verified payment receipts.'
+                            : role === 'borrower'
+                            ? 'Check application progress, review repayment schedules, and download receipts anytime.'
+                            : 'Manage borrower records, active loans, collections, and invoices from a single ledger.'}
+                    </p>
                 </motion.div>
+            </AnimatePresence>
 
-                {/* Card 2: Monthly Repayment Pace */}
-                <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: 0.08 }}
-                    className="p-4 rounded-2xl bg-white/95 dark:bg-[#16181A] border border-[#c9dcfa] dark:border-white/[0.08] shadow-[0_8px_24px_rgba(73,79,223,0.05)] dark:shadow-lg"
-                >
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                            <ChartBar size={16} className="text-[#494FDF] dark:text-[#4F55F1]" weight="bold" />
-                            <span className="text-xs font-semibold text-[#17191F] dark:text-gray-300">
-                                Monthly Repayment Pace
-                            </span>
-                        </div>
-                        <span className="text-[10px] text-[#657085] dark:text-gray-400 font-medium">
-                            Collections 2026
-                        </span>
-                    </div>
+            {/* Center Visual: Adapts by Mode & Role */}
+            <div className="relative z-10 my-6 flex-1 flex items-center">
+                <AnimatePresence mode="wait">
+                    {mode === 'register' ? (
+                        <motion.div
+                            key="register-visual"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+                            className="w-full max-w-lg space-y-4"
+                        >
+                            {/* 3-Step Onboarding Checklist */}
+                            <div className="rounded-2xl bg-[#141720]/90 border border-white/[0.08] p-5 space-y-4 shadow-2xl">
+                                {[
+                                    {
+                                        step: '01',
+                                        title: 'Configure business profile',
+                                        desc: 'Add your business name, stamp, and default interest policy.',
+                                        icon: ShieldCheck,
+                                    },
+                                    {
+                                        step: '02',
+                                        title: 'Add borrowers & issue loans',
+                                        desc: 'Create structured loan schedules with automatic EMI math.',
+                                        icon: Users,
+                                    },
+                                    {
+                                        step: '03',
+                                        title: 'Record payments & receipts',
+                                        desc: 'Log collections and export PDF invoices in one click.',
+                                        icon: Receipt,
+                                    },
+                                ].map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <div key={item.step} className="flex items-start gap-3.5">
+                                            <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+                                                <Icon size={16} weight="bold" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] font-mono text-slate-500">
+                                                        {item.step}
+                                                    </span>
+                                                    <h3 className="text-xs font-semibold text-white">
+                                                        {item.title}
+                                                    </h3>
+                                                </div>
+                                                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                                    {item.desc}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
 
-                    <div className="grid grid-cols-6 gap-2 items-end h-14 pt-2">
-                        {[
-                            { month: 'Jun', height: '45%' },
-                            { month: 'Jul', height: '60%' },
-                            { month: 'Aug', height: '55%' },
-                            { month: 'Sep', height: '75%' },
-                            { month: 'Oct', height: '85%' },
-                            { month: 'Nov', height: '96%', active: true },
-                        ].map((bar, idx) => (
-                            <div key={idx} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                                <div
-                                    style={{ height: bar.height }}
-                                    className={`w-full rounded-md transition-all ${
-                                        bar.active
-                                            ? 'bg-[#494FDF] shadow-[0_0_12px_rgba(73,79,223,0.4)]'
-                                            : 'bg-[#dce9f8] dark:bg-white/[0.08]'
-                                    }`}
-                                />
-                                <span className="text-[10px] text-[#657085] dark:text-gray-500 font-medium">
-                                    {bar.month}
+                            {/* Compact Real Dashboard Peek */}
+                            <div className="rounded-xl border border-white/10 bg-[#141720] overflow-hidden shadow-2xl">
+                                <div className="px-3.5 py-2 border-b border-white/[0.06] flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-white/20" />
+                                        <span className="w-2 h-2 rounded-full bg-white/20" />
+                                        <span className="w-2 h-2 rounded-full bg-white/20" />
+                                    </div>
+                                    <span className="text-[10px] font-mono text-slate-500">
+                                        dashboard preview
+                                    </span>
+                                </div>
+                                <div className="relative h-36 overflow-hidden">
+                                    <img
+                                        src="/actual-dashboard.png"
+                                        alt="Money Lender workspace preview"
+                                        className="w-full h-full object-cover object-top"
+                                    />
+                                    <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0c0d12] to-transparent" />
+                                </div>
+                            </div>
+                        </motion.div>
+                    ) : role === 'borrower' ? (
+                        <motion.div
+                            key="borrower-visual"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+                            className="w-full max-w-lg space-y-3.5"
+                        >
+                            <div className="rounded-2xl bg-[#141720]/90 border border-white/[0.08] p-5 space-y-4 shadow-2xl">
+                                {[
+                                    {
+                                        title: 'Submit Financing Request',
+                                        desc: 'Apply directly to a verified lender with transparent terms.',
+                                        badge: 'Step 1',
+                                        icon: FileText,
+                                    },
+                                    {
+                                        title: 'Live Application Tracking',
+                                        desc: 'Check approval updates anytime using your reference ID.',
+                                        badge: 'Step 2',
+                                        icon: Clock,
+                                    },
+                                    {
+                                        title: 'Repayment & Receipt History',
+                                        desc: 'View remaining balance and download payment confirmations.',
+                                        badge: 'Step 3',
+                                        icon: CheckCircle,
+                                    },
+                                ].map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <div
+                                            key={item.title}
+                                            className="flex items-start gap-3.5 p-3 rounded-xl bg-white/[0.02] border border-white/[0.05]"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-400/20 flex items-center justify-center text-blue-400 shrink-0">
+                                                <Icon size={16} weight="bold" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h3 className="text-xs font-semibold text-white">
+                                                        {item.title}
+                                                    </h3>
+                                                    <span className="text-[10px] font-mono text-slate-400">
+                                                        {item.badge}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                                    {item.desc}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </motion.div>
+                    ) : (
+                        <motion.div
+                            key="lender-visual"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+                            className="w-full max-w-xl"
+                        >
+                            {/* Framed Real Product Preview */}
+                            <div className="rounded-2xl border border-white/15 bg-[#141720] shadow-[0_28px_80px_rgba(0,0,0,0.65)] overflow-hidden">
+                                {/* Window Chrome */}
+                                <div className="px-4 py-2.5 bg-[#11131a] border-b border-white/[0.07] flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                                        <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                                        <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                                    </div>
+                                    <span className="text-[11px] font-mono text-slate-400">
+                                        app.moneylender / dashboard
+                                    </span>
+                                    <span className="w-10" />
+                                </div>
+
+                                {/* Actual Dashboard Screenshot */}
+                                <div className="relative bg-[#dde8f7]">
+                                    <img
+                                        src="/actual-dashboard.png"
+                                        alt="Money Lender Dashboard"
+                                        className="w-full h-auto block object-cover object-top"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Subtle Capability Strip */}
+                            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-400">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Users size={14} className="text-blue-400" />
+                                    Borrower Ledger
+                                </span>
+                                <span className="text-slate-700">•</span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <FileText size={14} className="text-blue-400" />
+                                    EMI Schedules
+                                </span>
+                                <span className="text-slate-700">•</span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Receipt size={14} className="text-blue-400" />
+                                    Instant PDF Receipts
                                 </span>
                             </div>
-                        ))}
-                    </div>
-                </motion.div>
-
-                {/* Card 3: Recent Activity */}
-                <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: 0.16 }}
-                    className="p-3.5 rounded-xl bg-white/80 dark:bg-white/[0.03] border border-[#c9dcfa] dark:border-white/[0.06] flex items-center justify-between shadow-xs"
-                >
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                            <CheckCircle size={14} weight="bold" />
-                        </div>
-                        <div className="text-left">
-                            <p className="text-xs font-semibold text-[#17191F] dark:text-gray-200">
-                                Loan Account #LN-4089
-                            </p>
-                            <p className="text-[10px] text-[#657085] dark:text-gray-400">
-                                Principal ₹50,000 • Disbursed & Active
-                            </p>
-                        </div>
-                    </div>
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-500/20">
-                        Disbursed
-                    </span>
-                </motion.div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
 
             {/* Bottom Proof Strip */}
-            <div className="relative z-10 pt-4 border-t border-[#c9dcfa] dark:border-white/[0.06] flex items-center justify-between text-xs text-[#657085] dark:text-gray-400">
-                <span>Designed for commercial and independent lenders</span>
-                <span>Active Ledger Engine</span>
+            <div className="relative z-10 pt-4 border-t border-white/[0.08] flex items-center justify-between text-xs text-slate-500">
+                <span>Money Lender Workspace</span>
+                <span>Authenticated &amp; Encrypted</span>
             </div>
         </div>
     );

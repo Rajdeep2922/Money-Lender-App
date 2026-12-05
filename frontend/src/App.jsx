@@ -19,8 +19,7 @@ const CreateLoan = lazy(() => import('./pages/Loans/CreateLoan'));
 const EditLoan = lazy(() => import('./pages/Loans/EditLoan'));
 const PaymentList = lazy(() => import('./pages/Payments/PaymentList'));
 const RecordPayment = lazy(() => import('./pages/Payments/RecordPayment'));
-const Login = lazy(() => import('./pages/Auth/Login'));
-const Register = lazy(() => import('./pages/Auth/Register'));
+const AuthPage = lazy(() => import('./pages/Auth/AuthPage'));
 const SignOut = lazy(() => import('./pages/Auth/SignOut'));
 const Settings = lazy(() => import('./pages/Settings'));
 const InvoiceList = lazy(() => import('./pages/Invoices/InvoiceList'));
@@ -156,8 +155,8 @@ function App() {
                   <Route path="/" element={<RootRoute />} />
 
 
-                  <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-                  <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+                  <Route path="/login" element={<PublicRoute><AuthPage /></PublicRoute>} />
+                  <Route path="/register" element={<PublicRoute><AuthPage /></PublicRoute>} />
                   <Route path="/customer-login" element={<PublicRoute><CustomerLogin /></PublicRoute>} />
                   <Route path="/signout" element={<SignOut />} />
 
