@@ -1,6 +1,6 @@
 import React, { useState, useEffect, memo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
     Coins,
     House,
@@ -20,7 +20,7 @@ import { useLender } from '../../hooks/useLender';
 import useAuthStore from '../../store/authStore';
 import useNotificationStore from '../../store/notificationStore';
 import NotificationBadge from '../notifications/NotificationBadge';
-import ThemeToggle from './ThemeToggle';
+import BrandLogo from './BrandLogo';
 
 const navLinks = [
     { to: '/', label: 'Dashboard', icon: House, matchExact: true },
@@ -32,7 +32,11 @@ const navLinks = [
     { to: '/calculator', label: 'Calculator', icon: Calculator, public: true },
 ];
 
-const Navbar = () => {
+const Navbar = ({ entryStage = 'done' }) => {
+    const shouldReduceMotion = useReducedMotion();
+    const [introEnabled] = useState(() => !shouldReduceMotion && entryStage !== 'done');
+    const isWaitingForIris = introEnabled && (entryStage === 'center' || entryStage === 'glide');
+    const useIntroTransition = introEnabled && !isWaitingForIris;
     const { data: lender } = useLender();
     const { user: authUser } = useAuthStore();
     const location = useLocation();
@@ -77,144 +81,229 @@ const Navbar = () => {
     return (
         <>
             {/* ========================================================================= */}
-            {/* DESKTOP WIDE LABELLED SIDEBAR (md and above, 230px Floating Panel)        */}
-            {/* Pale Pastel Blue with 24px rounded corners matching reference screenshot  */}
+            {/* DESKTOP STANDALONE TOP-LEFT BRAND LOGO + SLIM ICON-RAIL PILL (md+)       */}
             {/* ========================================================================= */}
-            <aside
-                aria-label="Lending workspace navigation"
-                className="hidden md:flex fixed top-3 left-3 bottom-3 w-[230px] z-40 bg-[#d2e2fa] dark:bg-[#141722] sidebar-3d rounded-[24px] flex-col justify-between py-5 px-3 select-none transition-colors"
+            <Link
+                to="/"
+                className="hidden md:flex fixed top-5 left-5 z-40 w-10 h-10 rounded-xl items-center justify-center shadow-sm hover:scale-105 transition-transform focus-visible:ring-2 focus-visible:ring-primary focus:outline-none group"
+                aria-label={businessName ? `${businessName} Dashboard` : 'Money Lender Dashboard'}
             >
-                {/* Top Section: Business Brand Mark with Title */}
-                <div className="w-full">
-                    <Link
-                        to="/"
-                        className="flex items-center gap-3 px-2 py-1 mb-5 rounded-2xl group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
-                        aria-label={businessName ? `${businessName} Dashboard` : 'Money Lender Dashboard'}
-                    >
-                        <div className="w-10 h-10 rounded-2xl bg-[#0c0d12] dark:bg-[#202738] dark:border dark:border-white/10 text-white flex items-center justify-center shrink-0 shadow-sm transition-colors">
-                            <Coins size={20} weight="regular" />
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-bold text-[#0c0d12] dark:text-white tracking-tight leading-tight truncate">
-                                Money
-                            </span>
-                            <span className="text-sm font-bold text-[#0c0d12] dark:text-white tracking-tight leading-tight truncate">
-                                Lender
-                            </span>
-                        </div>
-                    </Link>
+                <BrandLogo size={40} />
+                <div
+                    role="tooltip"
+                    className="absolute left-full ml-3 px-2.5 py-1 bg-gray-900 dark:bg-gray-800 text-white text-[12px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-lg z-50"
+                >
+                    {businessName || 'Money Lender'}
+                </div>
+            </Link>
 
-                    {/* Navigation Links with Icons and Full Labels */}
-                    <nav className="flex flex-col gap-1.5 w-full" aria-label="Main menu">
-                        {visibleLinks.map((link) => {
-                            const Icon = link.icon;
-                            const active = checkActive(link);
-                            const badge = getBadgeCount(link);
+            <motion.aside
+                aria-label="Lending workspace navigation"
+                initial={false}
+                animate={
+                    isWaitingForIris
+                        ? { opacity: 0, scaleY: 0.06, y: -16 }
+                        : { opacity: 1, scaleY: 1, y: 0 }
+                }
+                transition={
+                    useIntroTransition
+                        ? { duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }
+                        : { duration: 0 }
+                }
+                style={{ transformOrigin: 'top center' }}
+                className="hidden md:flex fixed top-20 bottom-24 left-4 w-[56px] z-40 bg-white/95 dark:bg-[#141722] border border-[#c9dcfa]/70 dark:border-white/[0.08] shadow-[0_8px_30px_rgba(12,13,18,0.06)] dark:shadow-2xl rounded-full flex-col items-center justify-between py-2.5 select-none transition-colors"
+            >
+                {/* Top Group: Primary Navigation Icons */}
+                <nav className="flex flex-col items-center gap-1.5 w-full" aria-label="Main menu">
+                    {visibleLinks.map((link, index) => {
+                        const Icon = link.icon;
+                        const active = checkActive(link);
+                        const badge = getBadgeCount(link);
 
-                            return (
+                        return (
+                            <motion.div
+                                key={link.to}
+                                initial={false}
+                                animate={
+                                    isWaitingForIris
+                                        ? { opacity: 0, y: -14, scale: 0.72 }
+                                        : { opacity: 1, y: 0, scale: 1 }
+                                }
+                                transition={
+                                    useIntroTransition
+                                        ? {
+                                              duration: 0.38,
+                                              delay: 0.3 + index * 0.07,
+                                              ease: [0.22, 1, 0.36, 1],
+                                          }
+                                        : { duration: 0 }
+                                }
+                            >
                                 <Link
-                                    key={link.to}
                                     to={link.to}
                                     aria-current={active ? 'page' : undefined}
-                                    className={`relative flex items-center justify-between px-4 py-2.5 rounded-full text-sm font-medium transition-colors group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none ${active
-                                            ? 'text-white font-semibold'
-                                            : 'text-[#0c0d12] dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/[0.06] dark:hover:text-white'
-                                        }`}
+                                    aria-label={link.label}
+                                    className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none ${
+                                        active
+                                            ? 'text-white'
+                                            : 'text-[#505a63] dark:text-gray-400 hover:bg-[#e8f1fc] dark:hover:bg-white/[0.08] hover:text-[#0c0d12] dark:hover:text-white'
+                                    }`}
                                 >
                                     {active && (
                                         <motion.span
                                             layoutId="desktopNavActivePill"
-                                            className="absolute inset-0 rounded-full bg-[#0c0d12] dark:bg-[#202738] dark:border dark:border-white/10 shadow-xs z-0"
+                                            className="absolute inset-0 rounded-full bg-[#0c0d12] dark:bg-[#494FDF] shadow-xs z-0"
                                             transition={{
                                                 duration: 0.25,
                                                 ease: [0.22, 1, 0.36, 1],
                                             }}
                                         />
                                     )}
-                                    <div className="relative z-10 flex items-center gap-3 min-w-0">
-                                        <Icon
-                                            size={18}
-                                            weight="regular"
-                                            className={`shrink-0 transition-colors ${active ? 'text-white' : 'text-[#0c0d12] dark:text-gray-300'
-                                                }`}
-                                        />
-                                        <span className="truncate">{link.label}</span>
-                                    </div>
+                                    <Icon
+                                        size={19}
+                                        weight={active ? 'fill' : 'regular'}
+                                        className="relative z-10 shrink-0"
+                                    />
 
                                     {badge > 0 && (
-                                        <span className="relative z-10 flex items-center justify-center min-w-[20px] h-[20px] px-1 text-[11px] font-bold text-white bg-[#ff4d4f] rounded-full shadow-xs">
-                                            {badge > 99 ? '99+' : badge}
+                                        <span className="absolute -top-0.5 -right-0.5 z-20 flex items-center justify-center min-w-[17px] h-[17px] px-1 text-[10px] font-bold text-white bg-[#ff4d4f] rounded-full ring-2 ring-white dark:ring-[#141722]">
+                                            {badge > 9 ? '9+' : badge}
                                         </span>
                                     )}
+
+                                    <div
+                                        role="tooltip"
+                                        className="absolute left-full ml-3 px-2.5 py-1 bg-gray-900 dark:bg-gray-800 text-white text-[12px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-lg z-50"
+                                    >
+                                        {link.label}
+                                    </div>
                                 </Link>
-                            );
-                        })}
-                    </nav>
-                </div>
+                            </motion.div>
+                        );
+                    })}
+                </nav>
 
-                {/* Bottom Section: Settings, Theme, User Profile & Logout */}
-                <div className="flex flex-col gap-1 w-full pt-4 border-t border-[#c0d6f6] dark:border-white/[0.08]">
+                {/* Bottom Group inside Pill: Settings & Theme */}
+                <div className="flex flex-col items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-white/[0.08] w-9">
                     {user && (
-                        <Link
-                            to="/settings"
-                            className={`flex items-center gap-3 px-4 py-2 rounded-full text-sm font-medium transition-all group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none ${location.pathname.startsWith('/settings')
-                                    ? 'bg-white/80 dark:bg-white/10 text-[#0c0d12] dark:text-white font-semibold'
-                                    : 'text-[#0c0d12] dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/[0.06]'
-                                }`}
+                        <motion.div
+                            initial={false}
+                            animate={
+                                isWaitingForIris
+                                    ? { opacity: 0, y: -14, scale: 0.72 }
+                                    : { opacity: 1, y: 0, scale: 1 }
+                            }
+                            transition={
+                                useIntroTransition
+                                    ? {
+                                          duration: 0.38,
+                                          delay: 0.3 + visibleLinks.length * 0.07,
+                                          ease: [0.22, 1, 0.36, 1],
+                                      }
+                                    : { duration: 0 }
+                            }
                         >
-                            <Gear size={18} weight="regular" className="text-[#0c0d12] dark:text-gray-300" />
-                            <span>Settings</span>
-                        </Link>
-                    )}
-
-                    {/* Theme Toggle */}
-                    <ThemeToggle sidebar />
-
-                    {user && (
-                        <>
-                            {/* User Profile Card */}
                             <Link
                                 to="/settings"
-                                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/60 dark:hover:bg-white/[0.06] transition-colors mt-1 group"
-                                aria-label={`Workspace Profile: ${user.username}`}
+                                aria-label="Settings"
+                                className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none ${
+                                    location.pathname.startsWith('/settings')
+                                        ? 'bg-[#0c0d12] dark:bg-[#494FDF] text-white'
+                                        : 'text-[#505a63] dark:text-gray-400 hover:bg-[#e8f1fc] dark:hover:bg-white/[0.08] hover:text-[#0c0d12] dark:hover:text-white'
+                                }`}
                             >
-                                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#0c0d12] dark:bg-[#202738] dark:border dark:border-white/10 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs transition-colors">
-                                    {lender?.companyStamp ? (
-                                        <img
-                                            src={lender.companyStamp}
-                                            alt="Company Stamp"
-                                            className="w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        <span>{user.username?.charAt(0).toUpperCase() || 'U'}</span>
-                                    )}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-bold text-[#0c0d12] dark:text-white truncate leading-tight">
-                                        {displayName || user.username}
-                                    </p>
-                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate leading-tight mt-0.5">
-                                        Lender
-                                    </p>
+                                <Gear size={19} weight="regular" />
+                                <div
+                                    role="tooltip"
+                                    className="absolute left-full ml-3 px-2.5 py-1 bg-gray-900 dark:bg-gray-800 text-white text-[12px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-lg z-50"
+                                >
+                                    Settings
                                 </div>
                             </Link>
-
-                            {/* Logout */}
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    window.location.href = '/signout';
-                                }}
-                                aria-label="Log out"
-                                className="flex items-center gap-3 w-full text-left px-4 py-2 rounded-full text-sm font-medium text-[#0c0d12] dark:text-gray-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white/60 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
-                            >
-                                <SignOut size={18} weight="regular" />
-                                <span>Log Out</span>
-                            </button>
-                        </>
+                        </motion.div>
                     )}
                 </div>
-            </aside>
+            </motion.aside>
+
+            {/* Bottom-Left Outside Pill: Logout & User Avatar */}
+            {user && (
+                <div className="hidden md:flex fixed bottom-4 left-4 w-[56px] z-40 flex-col items-center gap-2">
+                    <motion.div
+                        initial={false}
+                        animate={
+                            isWaitingForIris
+                                ? { opacity: 0, y: -10, scale: 0.7 }
+                                : { opacity: 1, y: 0, scale: 1 }
+                        }
+                        transition={
+                            useIntroTransition
+                                ? {
+                                      duration: 0.38,
+                                      delay: 0.3 + (visibleLinks.length + 1) * 0.07,
+                                      ease: [0.22, 1, 0.36, 1],
+                                  }
+                                : { duration: 0 }
+                        }
+                    >
+                        <button
+                            type="button"
+                            onClick={() => {
+                                window.location.href = '/signout';
+                            }}
+                            aria-label="Log out"
+                            className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#505a63] dark:text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white/80 dark:hover:bg-rose-950/30 transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+                        >
+                            <SignOut size={18} weight="regular" />
+                            <div
+                                role="tooltip"
+                                className="absolute left-full ml-3 px-2.5 py-1 bg-gray-900 dark:bg-gray-800 text-white text-[12px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-lg z-50"
+                            >
+                                Log Out
+                            </div>
+                        </button>
+                    </motion.div>
+
+                    <motion.div
+                        initial={false}
+                        animate={
+                            isWaitingForIris
+                                ? { opacity: 0, y: -10, scale: 0.7 }
+                                : { opacity: 1, y: 0, scale: 1 }
+                        }
+                        transition={
+                            useIntroTransition
+                                ? {
+                                      duration: 0.38,
+                                      delay: 0.3 + (visibleLinks.length + 2) * 0.07,
+                                      ease: [0.22, 1, 0.36, 1],
+                                  }
+                                : { duration: 0 }
+                        }
+                    >
+                        <Link
+                            to="/settings"
+                            className="relative w-9 h-9 rounded-full overflow-hidden bg-[#0c0d12] dark:bg-[#202738] border border-white/80 dark:border-white/15 text-white flex items-center justify-center font-bold text-xs shadow-sm hover:scale-105 transition-transform group focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+                            aria-label={`Workspace Profile: ${displayName || user.username}`}
+                        >
+                            {lender?.companyStamp ? (
+                                <img
+                                    src={lender.companyStamp}
+                                    alt="Company Stamp"
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <span>{(displayName || user.username)?.charAt(0).toUpperCase() || 'U'}</span>
+                            )}
+                            <div
+                                role="tooltip"
+                                className="absolute left-full ml-3 px-2.5 py-1 bg-gray-900 dark:bg-gray-800 text-white text-[12px] font-medium rounded-md whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-lg z-50"
+                            >
+                                {displayName || user.username}
+                            </div>
+                        </Link>
+                    </motion.div>
+                </div>
+            )}
 
             {/* ========================================================================= */}
             {/* MOBILE TOP NAVIGATION BAR (< md)                                          */}
@@ -245,9 +334,8 @@ const Navbar = () => {
                     </span>
                 </Link>
 
-                {/* Right controls: ThemeToggle + Hamburger */}
+                {/* Right controls: Hamburger */}
                 <div className="flex items-center gap-2">
-                    <ThemeToggle />
                     <button
                         type="button"
                         onClick={() => setMobileOpen((prev) => !prev)}
@@ -360,7 +448,6 @@ const Navbar = () => {
 
                             {/* Drawer Bottom Workspace & User Card */}
                             <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2">
-                                <ThemeToggle sidebar />
                                 {user && (
                                     <>
                                         <Link

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 /**
  * FinalCTA Component — Compact, Restrained Editorial Panel
@@ -50,6 +51,7 @@ export default function FinalCTA() {
             <div className="flex items-center gap-5 sm:gap-6 shrink-0 pt-1 md:pt-0">
               <Link
                 to="/register"
+                onClick={triggerDashboardEntryReveal}
                 className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-600 text-white font-semibold text-sm transition-colors shadow-2xs no-underline"
               >
                 Get Started

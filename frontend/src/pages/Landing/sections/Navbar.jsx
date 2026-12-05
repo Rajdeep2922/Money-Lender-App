@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { List, X, Coins } from '@phosphor-icons/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { animate } from 'animejs';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -228,6 +229,7 @@ export default function Navbar() {
               </Link>
               <Link
                 to="/register"
+                onClick={triggerDashboardEntryReveal}
                 className={`transition-colors duration-200 text-sm font-semibold no-underline shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   isDarkNav
                     ? 'bg-white text-[#0F172A] hover:bg-slate-50'
@@ -317,7 +319,10 @@ export default function Navbar() {
             </Link>
             <Link
               to="/register"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => {
+                triggerDashboardEntryReveal();
+                setMenuOpen(false);
+              }}
               className="btn-glow"
               style={{ width: '100%', justifyContent: 'center' }}
             >

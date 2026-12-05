@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform, useSpring, useReducedMotion } from 'fr
 import { Link } from 'react-router-dom';
 import { createTimeline } from 'animejs';
 import HeroProductVisual from '../components/HeroProductVisual';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -380,6 +381,7 @@ export default function Hero() {
             >
               <Link
                 to="/register"
+                onClick={triggerDashboardEntryReveal}
                 className="inline-flex items-center justify-center px-7 sm:px-8 py-3 sm:py-3.5 rounded-full bg-white text-[#0c0d12] font-bold text-sm sm:text-base tracking-tight shadow-lg hover:bg-white/95 active:scale-[0.98] cursor-pointer relative z-10"
               >
                 Get Started
@@ -465,6 +467,7 @@ export default function Hero() {
 
             <Link
               to="/register"
+              onClick={triggerDashboardEntryReveal}
               className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-white text-[#0c0d12] font-bold text-sm tracking-tight shadow-md hover:bg-white/95 active:scale-[0.98] cursor-pointer transition-transform"
             >
               Get Started

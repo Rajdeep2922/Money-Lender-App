@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    Coins,
     ArrowRight,
     CircleNotch,
     WarningCircle,
@@ -10,9 +9,9 @@ import {
     EyeSlash,
     ShieldCheck
 } from '@phosphor-icons/react';
+import BrandLogo from '../../components/common/BrandLogo';
 import { useRegister } from '../../hooks/useAuth';
 import AuthShowcase from './components/AuthShowcase';
-import { ThemeToggle } from '../../components/common/ThemeToggle';
 import toast from 'react-hot-toast';
 
 /**
@@ -85,16 +84,14 @@ const Register = () => {
             {/* LEFT COLUMN: REGISTRATION CONSOLE (45% on lg screens)         */}
             {/* ───────────────────────────────────────────────────────────── */}
             <div className="w-full lg:w-[45%] min-h-screen flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 z-10 bg-white/85 dark:bg-[#000000] border-r border-[#c9dcfa] dark:border-white/[0.08] backdrop-blur-xl transition-colors duration-200">
-                {/* Brand Header + Theme Toggle */}
+                {/* Brand Header */}
                 <div className="flex items-center justify-between">
                     <Link
                         to="/"
                         className="inline-flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#494FDF] rounded-xl"
                         aria-label="Money Lender Home"
                     >
-                        <div className="w-10 h-10 rounded-xl bg-[#d2e2fa] dark:bg-[#16181A] border border-[#bcd2f5] dark:border-white/10 flex items-center justify-center text-[#0c0d12] dark:text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                            <Coins size={22} weight="regular" />
-                        </div>
+                        <BrandLogo size={40} className="shadow-xs transition-transform duration-200 group-hover:scale-105" />
                         <div className="flex flex-col leading-none">
                             <span className="text-sm font-bold tracking-tight text-[#0c0d12] dark:text-white">
                                 Money Lender
@@ -104,9 +101,6 @@ const Register = () => {
                             </span>
                         </div>
                     </Link>
-
-                    {/* Theme Switcher */}
-                    <ThemeToggle compact={true} />
                 </div>
 
                 {/* Form Section */}

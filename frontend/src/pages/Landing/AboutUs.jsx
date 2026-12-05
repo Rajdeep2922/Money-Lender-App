@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Navbar from './sections/Navbar';
 import Footer from './sections/Footer';
+import { triggerDashboardEntryReveal } from '../../utils/authReveal';
 import './landing.css';
 
 const fadeUp = {
@@ -148,6 +149,7 @@ export default function AboutUs() {
               <div className="flex items-center gap-4 flex-wrap mb-7 sm:mb-10">
                 <Link
                   to="/register"
+                  onClick={triggerDashboardEntryReveal}
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2563EB] text-white font-semibold text-sm hover:bg-blue-700 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 no-underline"
                 >
                   Get Started Free <ArrowRight size={16} />
@@ -655,6 +657,7 @@ export default function AboutUs() {
             <div className="flex items-center gap-3.5 sm:gap-4 flex-wrap shrink-0 pt-1 md:pt-0">
               <Link
                 to="/register"
+                onClick={triggerDashboardEntryReveal}
                 className="inline-flex items-center justify-center gap-2 px-6 py-2.5 sm:py-3 rounded-xl bg-[#2563EB] hover:bg-blue-600 text-white font-semibold text-sm transition-colors shadow-2xs no-underline"
               >
                 <span>Get Started Free</span>

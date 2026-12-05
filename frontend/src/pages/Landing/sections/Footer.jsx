@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Coins, GithubLogo, LinkedinLogo } from '@phosphor-icons/react';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 /**
  * Footer Component — Compact, Founder-Built Product Ending
@@ -157,6 +158,7 @@ export default function Footer() {
                 <li>
                   <Link
                     to="/register"
+                    onClick={triggerDashboardEntryReveal}
                     className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline block"
                   >
                     Get Started

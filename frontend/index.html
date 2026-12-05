@@ -2,22 +2,12 @@
 <html lang="en">
 
 <head>
-  <!-- Theme Init: Prevent Theme Flash -->
+  <!-- Theme Init: Always enforce light theme -->
   <script>
     (function () {
       try {
-        const theme = localStorage.getItem('money-lender-theme');
-        if (theme === 'dark') {
-          document.documentElement.classList.add('dark');
-        } else if (theme === 'light') {
-          document.documentElement.classList.remove('dark');
-        } else {
-          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
-        }
+        document.documentElement.classList.remove('dark');
+        localStorage.removeItem('money-lender-theme');
       } catch (e) {
         console.error('Theme init error:', e);
       }
@@ -31,14 +21,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
   <!-- SEO Meta Tags -->
   <meta name="description"
     content="Professional Money Lender Management System. Manage customers, loans, payments, and agreements efficiently." />
-  <meta name="theme-color" content="#494fdf" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#494fdf" />
 
   <title>Money Lender App</title>
 

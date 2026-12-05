@@ -16,6 +16,13 @@ export const useLogin = () => {
         onSuccess: (data) => {
             // Pass role to auth store
             const role = data.data.role || 'lender';
+            try {
+                if (role === 'lender') {
+                    sessionStorage.setItem('dashboard_entry_reveal', '1');
+                }
+            } catch {
+                // ignore storage errors
+            }
             login(data.data.user, data.data.token, role);
             queryClient.invalidateQueries();
             toast.success('Login successful!');
