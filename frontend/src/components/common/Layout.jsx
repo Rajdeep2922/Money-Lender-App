@@ -1,31 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import Navbar from './Navbar';
 import BrandLogo from './BrandLogo';
-
-// Transitions.dev — Fast exit so new page's header blur + staggered card cascade can lead cleanly
-const pageVariants = {
-    initial: {
-        opacity: 0,
-    },
-    animate: {
-        opacity: 1,
-        transition: {
-            duration: 0.14,
-            ease: [0.22, 1, 0.36, 1],
-        },
-    },
-    exit: {
-        opacity: 0,
-        y: -4,
-        filter: 'blur(2px)',
-        transition: {
-            duration: 0.1,
-            ease: [0.4, 0, 0.2, 1],
-        },
-    },
-};
 
 export const Layout = () => {
     const location = useLocation();
@@ -185,17 +162,14 @@ export const Layout = () => {
                 {/* Subtle Framed Workspace Shell: Hugs the slim rail and expands full-width */}
                 <div className="flex-1 flex flex-col md:my-3 md:mr-3 md:ml-[86px] md:rounded-[28px] bg-[#edf4fc] dark:bg-[#0c0e14] md:border md:border-white/80 dark:md:border-white/[0.06] md:shadow-[0_8px_40px_rgba(15,23,42,0.04)] transition-all duration-200">
                     <main className="pt-20 md:pt-6 px-4 sm:px-6 lg:px-8 pb-10 w-full">
-                        <AnimatePresence mode="wait">
-                            <motion.div
-                                key={location.pathname}
-                                variants={pageVariants}
-                                initial="initial"
-                                animate="animate"
-                                exit="exit"
-                            >
-                                <Outlet />
-                            </motion.div>
-                        </AnimatePresence>
+                        <motion.div
+                            key={location.pathname}
+                            initial={shouldReduceMotion ? false : { opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                        >
+                            <Outlet />
+                        </motion.div>
                     </main>
                 </div>
             </div>
