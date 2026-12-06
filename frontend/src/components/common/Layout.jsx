@@ -162,14 +162,9 @@ export const Layout = () => {
                 {/* Subtle Framed Workspace Shell: Hugs the slim rail and expands full-width */}
                 <div className="flex-1 flex flex-col md:my-3 md:mr-3 md:ml-[86px] md:rounded-[28px] bg-[#edf4fc] dark:bg-[#0c0e14] md:border md:border-white/80 dark:md:border-white/[0.06] md:shadow-[0_8px_40px_rgba(15,23,42,0.04)] transition-all duration-200">
                     <main className="pt-20 md:pt-6 px-4 sm:px-6 lg:px-8 pb-10 w-full">
-                        <motion.div
-                            key={location.pathname}
-                            initial={shouldReduceMotion ? false : { opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                        >
+                        <div key={location.pathname}>
                             <Outlet />
-                        </motion.div>
+                        </div>
                     </main>
                 </div>
             </div>

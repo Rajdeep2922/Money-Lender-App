@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 const EASE_OUT_EXPO = [0.22, 1, 0.36, 1];
 
 export const staggerContainerVariants = {
-    hidden: { opacity: 0 },
+    hidden: { opacity: 1 },
     visible: {
         opacity: 1,
         transition: {

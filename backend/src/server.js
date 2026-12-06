@@ -20,35 +20,46 @@ const httpServer = http.createServer(app);
 
 // Security middleware
 app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'same-site' },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
 if (process.env.TRUST_PROXY === 'true') {
     app.set('trust proxy', 1);
 }
 
-// Rate limiting - configurable via environment
-const limiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: parseInt(process.env.RATE_LIMIT_MAX) || (process.env.NODE_ENV === 'production' ? 100 : 500),
-    message: { success: false, message: 'Too many requests, please try again later.' },
-});
-app.use('/api/', limiter);
-
-// CORS allow-list
-const allowedOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:5173')
+// CORS allow-list (must run BEFORE rate-limiter so preflight OPTIONS & 429s include CORS headers)
+const defaultOrigins = [
+    'http://localhost:5173',
+    'https://money-lender-app-dev.vercel.app',
+    'https://money-lender-app.vercel.app',
+];
+const envOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
     .split(',')
-    .map(s => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+
 const corsOptions = {
     origin(origin, cb) {
-        if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-        return cb(new Error('Not allowed by CORS'));
+        if (!origin) return cb(null, true);
+        const normalized = origin.replace(/\/+$/, '');
+        if (allowedOrigins.includes(normalized)) return cb(null, true);
+        return cb(new Error(`Not allowed by CORS: ${origin}`));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
 };
 app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+// Rate limiting - configurable via environment
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: parseInt(process.env.RATE_LIMIT_MAX) || (process.env.NODE_ENV === 'production' ? 200 : 500),
+    message: { success: false, message: 'Too many requests, please try again later.' },
+});
+app.use('/api/', limiter);
 
 // Compression
 app.use(compression());
