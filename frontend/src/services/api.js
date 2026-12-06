@@ -94,6 +94,16 @@ export const loanAPI = {
     delete: (id) => api.delete(`/loans/${id}`),
 };
 
+// Collateral Agreement API
+export const collateralAgreementAPI = {
+    list: (params = {}) => api.get('/collateral-agreements', { params }),
+    get: (id) => api.get(`/collateral-agreements/${id}`),
+    create: (data) => api.post('/collateral-agreements', data),
+    update: (id, data) => api.put(`/collateral-agreements/${id}`, data),
+    getPdf: (id, inline = false) =>
+        api.get(`/collateral-agreements/${id}/pdf${inline ? '?inline=1' : ''}`, { responseType: 'blob' }),
+};
+
 
 // Invoice API
 export const invoiceAPI = {

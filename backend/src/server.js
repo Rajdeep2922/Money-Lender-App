@@ -84,6 +84,7 @@ app.use('/api/calculator', require('./routes/calculator'));
 const { protect } = require('./middleware/auth');
 app.use('/api/customers', protect, require('./routes/customers'));
 app.use('/api/loans', protect, require('./routes/loans'));
+app.use('/api/collateral-agreements', protect, require('./routes/collateralAgreements'));
 app.use('/api/payments', protect, require('./routes/payments'));
 app.use('/api/lender', protect, require('./routes/lender'));
 app.use('/api/stats', protect, require('./routes/stats'));

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
     ArrowLeft,
     ArrowRight,
@@ -115,26 +115,6 @@ const AuthPage = () => {
 
     const slideTransition = shouldReduceMotion ? { duration: 0 } : SLIDE_TRANSITION;
 
-    // Subtle 3D perspective tilt on desktop pointer movement
-    const mouseX = useMotionValue(0);
-    const mouseY = useMotionValue(0);
-    const smoothX = useSpring(mouseX, { stiffness: 180, damping: 24 });
-    const smoothY = useSpring(mouseY, { stiffness: 180, damping: 24 });
-    const rotateX = useTransform(smoothY, [-0.5, 0.5], [2.2, -2.2]);
-    const rotateY = useTransform(smoothX, [-0.5, 0.5], [-2.2, 2.2]);
-
-    const handleCardMouseMove = (e) => {
-        if (shouldReduceMotion || window.innerWidth < 768) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
-        mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
-    };
-
-    const handleCardMouseLeave = () => {
-        mouseX.set(0);
-        mouseY.set(0);
-    };
-
     return (
         <>
             <div className="min-h-screen w-full bg-[#10131D] text-[#F5F7FA] flex items-center justify-center p-4 sm:p-6 lg:p-10 antialiased selection:bg-[#35C3D2]/25 relative overflow-hidden">
@@ -191,25 +171,8 @@ const AuthPage = () => {
                     }}
                 />
 
-                {/* 3D Perspective Stage for Main Split-Screen FinTech Auth Card */}
-                <div
-                    className="relative z-10 w-full max-w-[1040px]"
-                    style={{ perspective: '1400px' }}
-                    onMouseMove={handleCardMouseMove}
-                    onMouseLeave={handleCardMouseLeave}
-                >
-                <motion.div
-                    style={
-                        shouldReduceMotion
-                            ? undefined
-                            : {
-                                  rotateX,
-                                  rotateY,
-                                  transformStyle: 'preserve-3d',
-                              }
-                    }
-                    className="relative w-full md:min-h-[640px] rounded-2xl bg-[#1D2232] border border-white/[0.12] shadow-[0_38px_95px_-15px_rgba(0,0,0,0.82),0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.16)] overflow-hidden"
-                >
+                {/* Main Split-Screen FinTech Auth Card */}
+                <div className="relative z-10 w-full max-w-[1040px] md:min-h-[640px] rounded-2xl bg-[#1D2232] border border-white/[0.12] shadow-[0_38px_95px_-15px_rgba(0,0,0,0.82),0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.16)] overflow-hidden">
                     {/* ========================================================= */}
                     {/* SLIDING ILLUSTRATION / WELCOME PANEL (Desktop md+)        */}
                     {/* Carries its logo, copy, CTA & illustration across 0%<->100% */}
@@ -846,7 +809,6 @@ const AuthPage = () => {
                             <span>Money Lender</span>
                         </div>
                     </motion.div>
-                </motion.div>
                 </div>
             </div>
 

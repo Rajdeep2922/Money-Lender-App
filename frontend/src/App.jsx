@@ -17,6 +17,7 @@ const LoanList = lazy(() => import('./pages/Loans/LoanList'));
 const LoanDetails = lazy(() => import('./pages/Loans/LoanDetails'));
 const CreateLoan = lazy(() => import('./pages/Loans/CreateLoan'));
 const EditLoan = lazy(() => import('./pages/Loans/EditLoan'));
+const CollateralAgreementGenerator = lazy(() => import('./pages/Loans/CollateralAgreementGenerator'));
 const PaymentList = lazy(() => import('./pages/Payments/PaymentList'));
 const RecordPayment = lazy(() => import('./pages/Payments/RecordPayment'));
 const AuthPage = lazy(() => import('./pages/Auth/AuthPage'));
@@ -178,7 +179,10 @@ function App() {
                     <Route path="/loans" element={<LoanList />} />
                     <Route path="/loans/new" element={<CreateLoan />} />
                     <Route path="/loans/:id/edit" element={<EditLoan />} />
+                    <Route path="/loans/:id/collateral-agreement" element={<CollateralAgreementGenerator />} />
                     <Route path="/loans/:id" element={<LoanDetails />} />
+                    <Route path="/collateral-agreements/new" element={<CollateralAgreementGenerator />} />
+                    <Route path="/collateral-agreements/:id" element={<CollateralAgreementGenerator />} />
 
                     {/* Payments */}
                     <Route path="/payments" element={<PaymentList />} />

@@ -11,7 +11,8 @@ import {
     FiInfo,
     FiFileText,
     FiEdit,
-    FiXCircle
+    FiXCircle,
+    FiShield
 } from 'react-icons/fi';
 import {
     useLoan,
@@ -35,6 +36,10 @@ import { formatCurrency, formatDate, formatStatus, getStatusColor } from '../../
 import toast from 'react-hot-toast';
 import AgreementModeModal from './CustomizedAgreement/AgreementModeModal';
 import CustomizedAgreementBuilder from './CustomizedAgreement/CustomizedAgreementBuilder';
+import {
+    useCollateralAgreements,
+    useDownloadCollateralAgreementPDF,
+} from '../../hooks/useCollateralAgreements';
 
 const LoanDetails = () => {
     const { id } = useParams();
@@ -50,6 +55,11 @@ const LoanDetails = () => {
     const recordPayment = useRecordPayment();
     const deletePayment = useDeletePayment();
     const downloadReceipt = useDownloadReceipt();
+    const { data: collateralAgreements = [] } = useCollateralAgreements(
+        { loanId: id },
+        { enabled: Boolean(id) }
+    );
+    const downloadCollateralPdf = useDownloadCollateralAgreementPDF();
 
     const [activeTab, setActiveTab] = useState('overview');
     const [approveModal, setApproveModal] = useState(false);
@@ -384,8 +394,75 @@ const LoanDetails = () => {
                         <FiFileText className="w-3.5 h-3.5" />
                         {downloadStatement.isPending ? 'Generating...' : 'Statement'}
                     </button>
+                    <Link
+                        to={`/loans/${id}/collateral-agreement`}
+                        className="btn btn-secondary rounded-full text-xs font-semibold px-4 py-2 gap-2 border border-hairline-light dark:border-hairline-dark shadow-xs"
+                    >
+                        <FiShield className="w-3.5 h-3.5 text-teal-600" />
+                        Collateral Agreement
+                    </Link>
                 </div>
                 </div>
+
+                {/* Saved Collateral Agreements for this Loan */}
+                {collateralAgreements.length > 0 && (
+                    <div className="card p-4 border border-hairline-light dark:border-hairline-dark space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                                <FiShield className="w-4 h-4 text-teal-600" />
+                                <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                                    Collateral Security Agreements ({collateralAgreements.length})
+                                </h2>
+                            </div>
+                            <Link
+                                to={`/loans/${id}/collateral-agreement`}
+                                className="text-xs font-semibold text-teal-600 hover:text-teal-700"
+                            >
+                                + New Collateral Agreement
+                            </Link>
+                        </div>
+                        <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
+                            {collateralAgreements.map((ca) => (
+                                <div
+                                    key={ca._id}
+                                    className="px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap bg-white dark:bg-surface-elevated text-xs"
+                                >
+                                    <div>
+                                        <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                            {ca.agreementNumber}
+                                        </span>
+                                        <span className="text-gray-500 ml-2">
+                                            • {formatDate(ca.agreementDate)} • {ca.placeOfAgreement} •{' '}
+                                            {ca.collateralItems?.length || 0} item(s)
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Link
+                                            to={`/collateral-agreements/${ca._id}`}
+                                            className="btn btn-secondary btn-sm rounded-lg text-xs"
+                                        >
+                                            Preview / Print
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                downloadCollateralPdf.mutate({
+                                                    id: ca._id,
+                                                    agreementNumber: ca.agreementNumber,
+                                                })
+                                            }
+                                            disabled={downloadCollateralPdf.isPending}
+                                            className="btn btn-primary btn-sm rounded-lg text-xs gap-1"
+                                        >
+                                            <FiDownload className="w-3.5 h-3.5" />
+                                            PDF
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Quick Stats */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
