@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { List, X, Coins } from '@phosphor-icons/react';
+import { List, X } from '@phosphor-icons/react';
+import BrandLogo from '../../../components/common/BrandLogo';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { animate } from 'animejs';
 import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
@@ -152,9 +153,7 @@ export default function Navbar() {
               style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', textDecoration: 'none' }}
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
             >
-              <div style={{ width: '2rem', height: '2rem', borderRadius: '0.5rem', background: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Coins size={18} weight="duotone" color="#fff" />
-              </div>
+              <BrandLogo size={32} />
               <span className={`font-bold text-[15px] tracking-tight transition-colors duration-300 ${isDarkNav ? 'text-white' : 'text-[#0F172A]'}`}>
                 Money Lender
               </span>

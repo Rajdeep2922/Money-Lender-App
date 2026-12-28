@@ -26,7 +26,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const InvoiceList = lazy(() => import('./pages/Invoices/InvoiceList'));
 // Public pages (no auth required)
 const LoanCalculator = lazy(() => import('./pages/Public/LoanCalculator'));
-const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
+import LandingPage from './pages/Landing/LandingPage';
 const PrivacyPolicy = lazy(() => import('./pages/Legal/PrivacyPolicy'));
 const PublicLegalCenter = lazy(() => import('./pages/Legal/PublicLegalCenter'));
 const AboutUs = lazy(() => import('./pages/Landing/AboutUs'));
@@ -97,7 +97,18 @@ import useTheme from './hooks/useTheme';
 // Root route: authenticated → dashboard, guest → landing page
 const RootRoute = () => {
   const { isAuthenticated, role, _hasHydrated } = useAuthStore();
-  if (!_hasHydrated) return <PageLoader />;
+  if (!_hasHydrated) {
+    try {
+      const raw = localStorage.getItem('auth-storage');
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed?.state?.isAuthenticated) {
+        return <PageLoader />;
+      }
+    } catch {
+      // Fall through to landing page on storage parse error
+    }
+    return <LandingPage />;
+  }
   if (isAuthenticated) {
     const redirectTo = role === 'customer' ? '/portal' : '/dashboard';
     return <Navigate to={redirectTo} replace />;

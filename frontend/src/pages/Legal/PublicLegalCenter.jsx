@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Scale, FileText, TrendingUp, Calendar, ShieldCheck, AlertTriangle, Lock, Phone, ChevronDown, ChevronUp } from 'lucide-react';
-import { Coins } from '@phosphor-icons/react';
+import BrandLogo from '../../components/common/BrandLogo';
 
 // ── Policy catalogue (no desc — content lives inside the accordion) ──────────
 const POLICY_TYPES = [
@@ -167,10 +167,8 @@ export default function PublicLegalCenter() {
       {/* Sticky nav */}
       <nav style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(2,6,23,0.92)', backdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '0.875rem 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}>
-          <div style={{ width: '1.75rem', height: '1.75rem', borderRadius: '0.45rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Coins size={14} weight="duotone" color="#fff" />
-          </div>
-          <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lenders</span>
+          <BrandLogo size={28} />
+          <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lender</span>
         </Link>
         <Link to="/" style={{ fontSize: '0.82rem', color: '#64748b', textDecoration: 'none', transition: 'color 0.2s' }}
           onMouseEnter={e => (e.target.style.color = '#22d3ee')} onMouseLeave={e => (e.target.style.color = '#64748b')}>

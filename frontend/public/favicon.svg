@@ -1,31 +1,16 @@
 <svg width="64" height="64" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="ml-fav-bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#171A26" />
-      <stop offset="100%" stop-color="#090B10" />
-    </linearGradient>
-    <linearGradient id="ml-fav-accent" x1="10" y1="10" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6F74EC" />
-      <stop offset="100%" stop-color="#494FDF" />
+    <linearGradient id="ml-royal-bg" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2268F5" />
+      <stop offset="100%" stop-color="#134BD4" />
     </linearGradient>
   </defs>
-
-  <rect width="40" height="40" rx="12" fill="url(#ml-fav-bg)" />
-  <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="11.25" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" />
-
+  <rect width="40" height="40" rx="11.5" fill="url(#ml-royal-bg)" />
   <path
-    d="M10.5 28V14.5C10.5 13.1193 11.6193 12 13 12H13.6C14.432 12 15.209 12.415 15.672 13.106L20 19.55"
+    d="M11 26.5V15.4C11 13.5 13.3 12.6 14.7 14L20 19.4L25.3 14C26.7 12.6 29 13.5 29 15.4V26.5"
     stroke="#FFFFFF"
-    stroke-width="2.8"
+    stroke-width="3.7"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <path
-    d="M20 19.55L24.328 13.106C24.791 12.415 25.568 12 26.4 12H27C28.3807 12 29.5 13.1193 29.5 14.5V28"
-    stroke="url(#ml-fav-accent)"
-    stroke-width="2.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="20" cy="25.5" r="2.2" fill="#FFFFFF" />
 </svg>

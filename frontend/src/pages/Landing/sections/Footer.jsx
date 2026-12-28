@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Coins, GithubLogo, LinkedinLogo } from '@phosphor-icons/react';
+import { GithubLogo, LinkedinLogo } from '@phosphor-icons/react';
+import BrandLogo from '../../../components/common/BrandLogo';
 import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 /**
@@ -58,9 +59,7 @@ export default function Footer() {
               to="/landing"
               className="inline-flex items-center gap-2 no-underline text-[#0F172A]"
             >
-              <div className="w-5.5 h-5.5 rounded-md bg-[#2563EB] flex items-center justify-center text-white shadow-2xs">
-                <Coins size={13} weight="duotone" color="#fff" />
-              </div>
+              <BrandLogo size={24} />
               <span className="font-bold text-sm tracking-tight text-[#0F172A]">
                 Money Lender
               </span>

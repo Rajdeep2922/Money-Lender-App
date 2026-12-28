@@ -4,7 +4,7 @@ import {
   ArrowLeft, ShieldCheck, Database, Share2, Lock,
   Clock, UserCheck, Cookie, Mail, CheckCircle2, Sliders,
 } from 'lucide-react';
-import { Coins } from '@phosphor-icons/react';
+import BrandLogo from '../../components/common/BrandLogo';
 
 /* ── Data ──────────────────────────────────────────── */
 const sections = [
@@ -130,10 +130,8 @@ export default function PrivacyPolicy() {
             </Link>
             <span style={{ color: '#1e293b' }}>|</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ width: '1.5rem', height: '1.5rem', borderRadius: '0.375rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Coins size={12} weight="duotone" color="#fff" />
-              </div>
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lenders</span>
+              <BrandLogo size={24} />
+              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lender</span>
             </div>
           </div>
           <span style={{ fontSize: '0.75rem', color: '#334155', fontWeight: 500 }}>Privacy Policy</span>

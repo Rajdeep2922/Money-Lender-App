@@ -23,7 +23,7 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
  * - Studio Display frame scaled responsively to min(92vw, 440px) without overflow.
  * - Editorial bridge gracefully leads directly into the InformationStrip.
  */
-export default function Hero() {
+export default function Hero({ introComplete = true, onVideoElement }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const headlineRef = useRef(null);
@@ -47,6 +47,13 @@ export default function Hero() {
     return () => mql.removeEventListener('change', onChange);
   }, []);
 
+  // Expose video DOM element to LandingIntro so it tracks readiness on the exact same video instance
+  useEffect(() => {
+    if (isDesktop && onVideoElement && videoRef.current) {
+      onVideoElement(videoRef.current);
+    }
+  }, [isDesktop, onVideoElement]);
+
   // Pause offscreen video to preserve GPU rendering capacity (desktop only)
   useEffect(() => {
     if (!isDesktop) return;
@@ -62,7 +69,7 @@ export default function Hero() {
           video.pause();
         }
       },
-      { threshold: 0 }
+      { threshold: 0, rootMargin: '400px 0px' }
     );
 
     observer.observe(container);
@@ -86,7 +93,16 @@ export default function Hero() {
     const cta = ctaRef.current;
     const dashboard = dashboardIntroRef.current;
 
-    // Helper to unconditionally reset inline styles back to clean stylesheet rules
+    // Helper to settle inline styles cleanly without dropping GPU compositing layers
+    const settleInlineStyles = () => {
+      [headline, subtext, cta, dashboard].forEach((el) => {
+        if (el) {
+          el.style.opacity = '1';
+          el.style.transform = 'translate3d(0, 0, 0)';
+        }
+      });
+    };
+
     const resetInlineStyles = () => {
       [headline, subtext, cta, dashboard].forEach((el) => {
         if (el) {
@@ -99,7 +115,6 @@ export default function Hero() {
     // If intro has already completed or been bypassed on a previous pass,
     // ensure inline styles are pristine and never replay
     if (introCompletedRef.current) {
-      resetInlineStyles();
       return;
     }
 
@@ -112,86 +127,98 @@ export default function Hero() {
 
     if (!headline || !subtext || !cta || !dashboard) return;
 
+    // Hold Hero elements cleanly hidden until the atmospheric intro finishes
+    if (!introComplete) {
+      headline.style.opacity = '0';
+      headline.style.transform = 'translate3d(0, 12px, 0)';
+      subtext.style.opacity = '0';
+      subtext.style.transform = 'translate3d(0, 8px, 0)';
+      cta.style.opacity = '0';
+      cta.style.transform = 'translate3d(0, 8px, 0)';
+      dashboard.style.opacity = '0';
+      dashboard.style.transform = 'translate3d(0, 28px, 0)';
+      return;
+    }
+
     // Mark intro as initiated so subsequent resize events will not replay it
     introCompletedRef.current = true;
 
     let isCleanedUp = false;
-    const safeResetInlineStyles = () => {
+    const safeSettleInlineStyles = () => {
       if (isCleanedUp) return;
       isCleanedUp = true;
-      resetInlineStyles();
+      settleInlineStyles();
     };
 
     // Synchronous initial hidden states before paint (zero FOUC / flash)
     headline.style.opacity = '0';
-    headline.style.transform = 'translateY(12px)';
+    headline.style.transform = 'translate3d(0, 12px, 0)';
 
     subtext.style.opacity = '0';
-    subtext.style.transform = 'translateY(8px)';
+    subtext.style.transform = 'translate3d(0, 8px, 0)';
 
     cta.style.opacity = '0';
-    cta.style.transform = 'translateY(8px)';
+    cta.style.transform = 'translate3d(0, 8px, 0)';
 
     dashboard.style.opacity = '0';
-    dashboard.style.transform = 'translateY(40px) scale(0.965)';
+    dashboard.style.transform = 'translate3d(0, 28px, 0)';
 
     let tl;
     try {
       tl = createTimeline({
-        onComplete: safeResetInlineStyles,
+        onComplete: safeSettleInlineStyles,
       });
 
-      // ~200ms: Headline begins subtle entrance
+      // 0ms: Headline begins subtle entrance immediately on intro completion
       tl.add(
         headline,
         {
           opacity: [0, 1],
           translateY: [12, 0],
-          duration: 520,
+          duration: 500,
           ease: 'outCubic',
         },
-        200
+        0
       );
 
-      // ~380ms: Supporting text enters with subtle overlap
+      // ~140ms: Supporting text enters with subtle overlap
       tl.add(
         subtext,
         {
           opacity: [0, 1],
           translateY: [8, 0],
-          duration: 460,
+          duration: 440,
           ease: 'outCubic',
         },
-        380
+        140
       );
 
-      // ~520ms: CTA enters without bounce
+      // ~260ms: CTA enters without bounce
       tl.add(
         cta,
         {
           opacity: [0, 1],
           translateY: [8, 0],
-          duration: 420,
+          duration: 400,
           ease: 'outCubic',
         },
-        520
+        260
       );
 
-      // ~680ms: Dashboard enters subtly
+      // ~380ms: Dashboard enters subtly (pure translateY, zero scale subpixel snap)
       tl.add(
         dashboard,
         {
           opacity: [0, 1],
-          translateY: [40, 0],
-          scale: [0.965, 1],
-          duration: 580,
+          translateY: [28, 0],
+          duration: 540,
           ease: 'outCubic',
         },
-        680
+        380
       );
     } catch (err) {
       console.error('Anime.js timeline initialization error:', err);
-      safeResetInlineStyles();
+      safeSettleInlineStyles();
       return;
     }
 
@@ -203,15 +230,15 @@ export default function Hero() {
           tl.pause();
         }
         clearTimeout(safetyTimer);
-        safeResetInlineStyles();
+        safeSettleInlineStyles();
         window.removeEventListener('scroll', handleEarlyScroll);
       }
     };
     window.addEventListener('scroll', handleEarlyScroll, { passive: true });
 
-    // Safety fallback: ensure inline styles are unconditionally cleared after 1.6s
+    // Safety fallback: ensure inline styles are settled after 1.6s
     const safetyTimer = setTimeout(() => {
-      safeResetInlineStyles();
+      safeSettleInlineStyles();
       window.removeEventListener('scroll', handleEarlyScroll);
     }, 1600);
 
@@ -221,9 +248,9 @@ export default function Hero() {
       if (tl && typeof tl.pause === 'function') {
         tl.pause();
       }
-      safeResetInlineStyles();
+      safeSettleInlineStyles();
     };
-  }, [shouldReduceMotion, isDesktop]);
+  }, [shouldReduceMotion, isDesktop, introComplete]);
 
   // 1. Raw scroll progress from the container
   const { scrollYProgress } = useScroll({
@@ -243,13 +270,12 @@ export default function Hero() {
 
   const activeProgress = shouldReduceMotion ? scrollYProgress : springProgress;
 
-  // 3. Continuous Video Fade (Completes by 0.68) with hardware bypass
+  // 3. Continuous Video Fade (Completes by 0.68) — keep GPU layer mounted to prevent black-frame decoder flash
   const videoOpacity = useTransform(
     activeProgress,
     [0.00, 0.12, 0.28, 0.46, 0.68],
     [1.00, 0.96, 0.80, 0.45, 0.00]
   );
-  const videoDisplay = useTransform(activeProgress, (v) => (v >= 0.70 ? 'none' : 'block'));
 
   // 4. Initial Hero Content Exit (0.00 -> 0.22)
   const heroTextOpacity = useTransform(activeProgress, [0.00, 0.22], [1, 0]);
@@ -329,12 +355,11 @@ export default function Hero() {
       ════════════════════════════════════════════════════════════ */}
       {isDesktop && (
         <div
-          className="hidden md:flex sticky top-0 left-0 w-full h-screen overflow-x-clip items-center justify-center"
-          style={{ overflowY: 'visible' }}
+          className="hidden md:flex sticky top-0 left-0 w-full h-screen items-center justify-center bg-[#edf2f8] dark:bg-[#0c0e14] isolate"
         >
           {/* ── Layer 1: Background Sky Video (Desktop only: zero mobile download or decoding) ── */}
           <motion.div
-            style={{ opacity: videoOpacity, display: videoDisplay }}
+            style={{ opacity: videoOpacity }}
             className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-hidden"
           >
             <video
@@ -425,11 +450,10 @@ export default function Hero() {
               }}
               className="pointer-events-auto will-change-transform"
             >
-              {/* Inner Intro Wrapper for Anime.js entrance; zero collision with Framer Motion transforms */}
+              {/* Inner Intro Wrapper for Anime.js entrance; single GPU layer stays on outer motion.div */}
               <div
                 ref={dashboardIntroRef}
                 data-hero-intro="dashboard"
-                className="will-change-transform"
               >
                 <HeroProductVisual />
               </div>
@@ -455,7 +479,11 @@ export default function Hero() {
           </div>
 
           {/* 1. Mobile Headline & Supporting Text */}
-          <div className="relative z-10 flex flex-col items-center text-center max-w-[540px] mx-auto select-none">
+          <div
+            className={`relative z-10 flex flex-col items-center text-center max-w-[540px] mx-auto select-none transition-opacity duration-500 ${
+              introComplete ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             <h1 className="font-display font-['Space_Grotesk'] text-3xl sm:text-4xl font-bold text-white tracking-[-0.035em] leading-[1.08] mb-3 drop-shadow-sm">
               Manage Every Loan.<br />
               From One Place.
@@ -475,7 +503,11 @@ export default function Hero() {
           </div>
 
           {/* 2. Scaled Studio Display Hardware Visual */}
-          <div className="relative z-10 mt-7 sm:mt-9 flex justify-center w-full">
+          <div
+            className={`relative z-10 mt-7 sm:mt-9 flex justify-center w-full transition-opacity duration-500 ${
+              introComplete ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
             <HeroProductVisual />
           </div>
 
