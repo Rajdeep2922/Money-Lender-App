@@ -30,7 +30,8 @@ import {
     useDeletePayment,
     useDownloadReceipt
 } from '../../hooks/usePayments';
-import { PageLoader } from '../../components/common/LoadingSpinner';
+import { SkeletonHandoff } from '../../components/common/SkeletonHandoff';
+import { LoanDetailsSkeleton } from '../../components/common/Skeletons';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { formatCurrency, formatDate, formatStatus, getStatusColor } from '../../utils/formatters';
 import toast from 'react-hot-toast';
@@ -86,11 +87,9 @@ const LoanDetails = () => {
 
 
 
-    if (loadingLoan || loadingSchedule || loadingPayments) {
-        return <PageLoader />;
-    }
+    const isLoanLoading = loadingLoan || loadingSchedule || loadingPayments;
 
-    if (!loan) {
+    if (!isLoanLoading && !loan) {
         return (
             <div className="text-center p-8">
                 <p className="text-gray-500">Loan not found</p>
@@ -105,8 +104,8 @@ const LoanDetails = () => {
     const { payments } = paymentsData || {};
 
     // Calculate derived stats
-    const paymentsReceivedCount = loan.paymentsReceived || 0;
-    const totalEmis = loan.loanDurationMonths;
+    const paymentsReceivedCount = loan?.paymentsReceived || 0;
+    const totalEmis = loan?.loanDurationMonths || 0;
     const nextDueEMI = schedule && schedule[paymentsReceivedCount];
     const isOverdue = nextDueEMI && new Date(nextDueEMI.dueDate) < new Date();
 
@@ -285,6 +284,8 @@ const LoanDetails = () => {
     };
 
     return (
+        <SkeletonHandoff isLoading={isLoanLoading} skeleton={<LoanDetailsSkeleton />}>
+        {loan && (
         <>
             <motion.div
                 initial="hidden"
@@ -1025,6 +1026,8 @@ const LoanDetails = () => {
             />
 
         </>
+        )}
+        </SkeletonHandoff>
 
     );
 };

@@ -4,6 +4,7 @@ import { chatAPI } from '../../services/api';
 import { useSocket } from '../../contexts/SocketContext';
 import useNotificationStore from '../../store/notificationStore';
 import MessageBubble from './MessageBubble';
+import LoadingSpinner from '../common/LoadingSpinner';
 import { Paperclip, SendHorizonal, Lock, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -229,7 +230,7 @@ const ChatWindow = ({ loanRequestId, currentUserId, currentRole, disabled = fals
             <div className="flex-1 overflow-y-auto p-4 space-y-1 min-h-0">
                 {isLoading ? (
                     <div className="flex justify-center items-center h-full py-12">
-                        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                        <LoadingSpinner size="sm" />
                     </div>
                 ) : messages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full py-12 gap-2.5 text-center">
@@ -275,7 +276,7 @@ const ChatWindow = ({ loanRequestId, currentUserId, currentRole, disabled = fals
                     title="Attach file"
                 >
                     {uploading ? (
-                        <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                        <LoadingSpinner size="xs" />
                     ) : (
                         <Paperclip className="w-4 h-4" />
                     )}

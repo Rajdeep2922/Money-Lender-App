@@ -28,6 +28,16 @@ const __TRANSITION_STYLES = `
     color 200ms ease;
 }
 
+.t-clear.t-clear-expandable {
+  transition:
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
 .dark .t-clear {
   background-color: #141722 !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -153,15 +163,22 @@ export function InputClear({
   onSubmit,
   placeholder = 'Search customers, loans, payments...',
   className = '',
+  expandable = false,
+  iconOnlyWhenCollapsed = false,
+  collapsedClassName = '',
+  expandedClassName = '',
+  enableShortcut = false,
   icon = <MagnifyingGlass size={16} weight="regular" className="text-[#94a3b8] dark:text-gray-400 shrink-0" />,
   ...rest
 }) {
   const [internalValue, setInternalValue] = useState(valueProp !== undefined ? valueProp : '');
   const [isClearing, setIsClearing] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   const isControlled = valueProp !== undefined;
   const currentValue = isControlled ? valueProp : internalValue;
   const hasValue = Boolean(currentValue && currentValue.length > 0);
+  const isExpanded = expandable && (isFocused || hasValue);
 
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
@@ -323,17 +340,58 @@ export function InputClear({
     inputRef.current?.focus({ preventScroll: true });
   };
 
+  useEffect(() => {
+    if (!enableShortcut) return;
+    const onGlobalKeyDown = (e) => {
+      const tag = document.activeElement?.tagName;
+      const isEditable =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        document.activeElement?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus({ preventScroll: true });
+      } else if (e.key === '/' && !isEditable && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        inputRef.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [enableShortcut]);
+
+  const handleInputKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      inputRef.current?.blur();
+    }
+    handleKeyDown(e);
+  };
+
   // Split value into words
   const words = currentValue.split(/(\s+)/);
+  const isIconCollapsed = iconOnlyWhenCollapsed && expandable && !isExpanded;
+  const expandWidthClass = expandable
+    ? isExpanded
+      ? expandedClassName
+      : collapsedClassName
+    : '';
 
   return (
     <div
       ref={wrapRef}
       onClick={handleWrapClick}
-      className={`t-clear cursor-text ${hasValue ? 'has-value' : ''} ${className}`}
+      title={isIconCollapsed ? 'Search (Press / or Ctrl+K)' : undefined}
+      className={`t-clear ${expandable ? 't-clear-expandable' : ''} ${
+        isIconCollapsed ? 'cursor-pointer' : 'cursor-text'
+      } ${hasValue ? 'has-value' : ''} ${expandWidthClass} ${className}`}
     >
       {/* Search Icon */}
-      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none z-10">
+      <div
+        className={`absolute top-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none z-10 transition-[left] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isIconCollapsed ? 'left-[9px]' : 'left-3.5'
+        }`}
+      >
         {icon}
       </div>
 
@@ -344,8 +402,13 @@ export function InputClear({
         value={currentValue}
         onChange={handleInputChange}
         onScroll={handleInputScroll}
-        onKeyDown={handleKeyDown}
-        className="w-full h-full pl-9 pr-8 bg-transparent border-0 outline-none text-[inherit] text-[#0c0d12] dark:text-white caret-[#2563eb] dark:caret-blue-400 placeholder-transparent select-text"
+        onKeyDown={handleInputKeyDown}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        aria-label={placeholder}
+        className={`w-full h-full bg-transparent border-0 outline-none text-[inherit] text-[#0c0d12] dark:text-white caret-[#2563eb] dark:caret-blue-400 placeholder-transparent select-text ${
+          isIconCollapsed ? 'pl-0 pr-0 opacity-0 pointer-events-none' : 'pl-9 pr-10 opacity-100'
+        }`}
         {...rest}
       />
 
@@ -371,11 +434,23 @@ export function InputClear({
       {/* Placeholder (fly-in empty state) */}
       <div
         ref={placeholderRef}
-        className="t-clear-placeholder pl-9 pr-8 text-[#94a3b8] dark:text-gray-400 select-none"
+        className={`t-clear-placeholder pl-9 pr-8 text-[#94a3b8] dark:text-gray-400 select-none transition-opacity duration-150 ${
+          isIconCollapsed ? 'opacity-0 pointer-events-none' : ''
+        }`}
         aria-hidden="true"
       >
         <span className="truncate">{placeholder}</span>
       </div>
+
+      {/* Shortcut hint when shortcut enabled and input is idle/empty */}
+      {enableShortcut && !hasValue && !isFocused && !isIconCollapsed && (
+        <kbd
+          aria-hidden="true"
+          className="hidden lg:inline-flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-white/10 dark:text-gray-400 rounded border border-slate-200/80 dark:border-white/10 pointer-events-none select-none z-10"
+        >
+          /
+        </kbd>
+      )}
 
       {/* Clear Button */}
       <button

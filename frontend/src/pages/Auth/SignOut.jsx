@@ -1,104 +1,88 @@
 import React, { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { LogOut, ArrowRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Home, Lock } from 'lucide-react';
 import { useLogout } from '../../hooks/useAuth';
-
+import BrandLogo from '../../components/common/BrandLogo';
 
 const SignOut = () => {
-    const navigate = useNavigate();
     const logoutMutation = useLogout();
 
     useEffect(() => {
         // Automatically logout when this page loads
         logoutMutation.mutate(undefined, {
             onSuccess: () => {
-                // Logout successful, user can click "Sign In Again"
+                // Logout successful, user can sign in again or return home
             },
             onError: () => {
                 // Even on error, clear local state
-            }
+            },
         });
     }, []);
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-            {/* Background Decorative Elements */}
-            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                <div className="absolute -top-1/2 -left-1/2 w-full h-full bg-teal-400/5 dark:bg-teal-400/10 rounded-full blur-3xl transform rotate-12"></div>
-                <div className="absolute -bottom-1/2 -right-1/2 w-full h-full bg-teal-500/5 dark:bg-teal-500/10 rounded-full blur-3xl transform -rotate-12"></div>
-            </div>
-
-            <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-                <motion.div
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 200, damping: 20 }}
-                    className="flex justify-center mb-6"
-                >
-                    <div className="relative group">
-                        <div className="absolute inset-0 bg-red-500/20 rounded-full blur-lg group-hover:blur-xl transition-all duration-500"></div>
-                        <div className="relative p-5 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-100 dark:border-gray-700">
-                            <LogOut className="h-10 w-10 text-red-500 dark:text-red-400" />
-                        </div>
-                    </div>
-                </motion.div>
-
-                <motion.div
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 0.1, duration: 0.5 }}
-                >
-                    <h2 className="text-center text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                        Successfully Signed Out
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
-                        We hope to see you back soon!
-                    </p>
-                </motion.div>
-            </div>
+        <div className="min-h-screen bg-gradient-to-b from-[#FFFFFF] via-[#F6F9FF] to-[#EEF4FF] flex flex-col items-center justify-center px-4 py-12 relative overflow-hidden">
+            {/* Subtle top ambient blue wash */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[640px] h-[320px] rounded-full bg-blue-500/[0.06] blur-3xl"
+            />
 
             <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.2, duration: 0.5 }}
-                className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full max-w-md relative z-10 flex flex-col items-center"
             >
-                <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-10 border border-white/20 dark:border-gray-700">
-                    <div className="text-center">
-                        <p className="text-gray-600 dark:text-gray-300 mb-8 leading-relaxed">
-                            Thank you for using <span className="font-semibold text-gray-900 dark:text-white">MoneyLender</span>. Your session has been securely terminated.
-                        </p>
+                {/* Official Brand Header */}
+                <Link
+                    to="/landing"
+                    className="mb-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+                >
+                    <BrandLogo
+                        size={36}
+                        showWordmark
+                        gapClassName="gap-2.5"
+                        wordmarkClassName="text-xl font-bold tracking-tight text-slate-900"
+                    />
+                </Link>
 
-                        <div className="space-y-4">
-                            <Link to="/login" className="block w-full">
-                                <motion.button
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    className="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-xl shadow-lg text-sm font-semibold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition-all duration-200"
-                                >
-                                    Sign In Again
-                                    <ArrowRight className="ml-2 h-4 w-4" />
-                                </motion.button>
-                            </Link>
-
-                            <div className="relative">
-                                <div className="absolute inset-0 flex items-center">
-                                    <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
-                                </div>
-                                <div className="relative flex justify-center text-sm">
-                                    <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">or</span>
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => window.close()}
-                                className="w-full flex justify-center items-center py-3 px-4 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-all duration-200"
-                            >
-                                Close Window
-                            </button>
-                        </div>
+                {/* Main Card */}
+                <div className="w-full bg-white rounded-2xl border border-slate-200/85 shadow-[0_20px_50px_-16px_rgba(15,23,42,0.08)] p-7 sm:p-9 text-center">
+                    <div className="mx-auto mb-5 w-12 h-12 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-[#2563EB]">
+                        <CheckCircle2 className="w-6 h-6" strokeWidth={2} />
                     </div>
+
+                    <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                        You&rsquo;ve been signed out
+                    </h1>
+                    <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
+                        Your <span className="font-semibold text-slate-800">Money Lender</span> session has been securely ended. Sign back in anytime or return to the homepage.
+                    </p>
+
+                    <div className="mt-7 space-y-3">
+                        <Link
+                            to="/login"
+                            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white text-sm font-semibold py-3 px-4 shadow-sm transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        >
+                            <span>Sign In Again</span>
+                            <ArrowRight className="w-4 h-4" />
+                        </Link>
+
+                        <Link
+                            to="/landing"
+                            className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 text-sm font-medium py-3 px-4 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-2"
+                        >
+                            <Home className="w-4 h-4 text-slate-500" />
+                            <span>Back to Home</span>
+                        </Link>
+                    </div>
+                </div>
+
+                {/* Subtle Security Footer */}
+                <div className="mt-5 inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Session cleared • Money Lender</span>
                 </div>
             </motion.div>
         </div>

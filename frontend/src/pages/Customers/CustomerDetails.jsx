@@ -4,7 +4,8 @@ import { motion } from 'framer-motion';
 import { FiUser, FiPhone, FiMail, FiMapPin, FiCreditCard, FiArrowLeft, FiEdit, FiShield, FiRefreshCw, FiLock, FiEye, FiEyeOff, FiCheck, FiX } from 'react-icons/fi';
 import { useCustomer, useUpdateCustomer } from '../../hooks/useCustomers';
 import { useLoans } from '../../hooks/useLoans';
-import { PageLoader } from '../../components/common/LoadingSpinner';
+import { SkeletonHandoff } from '../../components/common/SkeletonHandoff';
+import { CustomerProfileSkeleton } from '../../components/common/Skeletons';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 
@@ -59,11 +60,9 @@ const CustomerDetails = () => {
         }
     };
 
-    if (loadingCustomer || loadingLoans) {
-        return <PageLoader />;
-    }
+    const isProfileLoading = loadingCustomer || loadingLoans;
 
-    if (!customer) {
+    if (!isProfileLoading && !customer) {
         return (
             <div className="text-center p-8">
                 <p className="text-gray-500">Customer not found</p>
@@ -80,6 +79,8 @@ const CustomerDetails = () => {
     };
 
     return (
+        <SkeletonHandoff isLoading={isProfileLoading} skeleton={<CustomerProfileSkeleton />}>
+        {customer && (
         <motion.div
             initial="hidden"
             animate="visible"
@@ -357,6 +358,8 @@ const CustomerDetails = () => {
                 </div>
             </div>
         </motion.div>
+        )}
+        </SkeletonHandoff>
     );
 };
 

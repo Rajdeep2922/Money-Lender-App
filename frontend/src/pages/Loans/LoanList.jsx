@@ -105,8 +105,11 @@ export const LoanList = () => {
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
                             onClear={() => setSearchInput('')}
+                            expandable
+                            collapsedClassName="w-full md:max-w-sm"
+                            expandedClassName="w-full md:max-w-xl"
                             placeholder="Search by loan #, customer name, or email..."
-                            className="w-full rounded-xl h-11 text-sm bg-white dark:bg-[#141722] text-[#0c0d12] dark:text-white"
+                            className="rounded-xl h-11 text-sm bg-white dark:bg-[#141722] text-[#0c0d12] dark:text-white"
                         />
                     </div>
                 </div>

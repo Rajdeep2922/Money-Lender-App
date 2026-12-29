@@ -49,7 +49,8 @@ import { useStats } from '../hooks/useStats';
 import { useLender } from '../hooks/useLender';
 import useNotificationStore from '../store/notificationStore';
 import { formatCurrency } from '../utils/formatters';
-import { PageLoader } from '../components/common/LoadingSpinner';
+import { DashboardSkeleton } from '../components/common/Skeletons';
+import { SkeletonHandoff } from '../components/common/PageReveal';
 import { TiltCard } from '../components/common/TiltCard';
 import { InputClear } from '../components/common/InputClear';
 import { SpinningCounter } from '../components/common/SpinningCounter';
@@ -171,13 +172,13 @@ export const Dashboard = () => {
     return months;
   }, [monthlyData, period]);
 
-  if (loadingStats || loadingRecentLoans || loadingRecentPayments || loadingLender) {
-    return <PageLoader />;
-  }
+  const isDashboardLoading =
+    loadingStats || loadingRecentLoans || loadingRecentPayments || loadingLender;
 
   const needsAttention = overdueLoans > 0 || todaysDueEMIs > 0;
 
   return (
+    <SkeletonHandoff isLoading={isDashboardLoading} skeleton={<DashboardSkeleton />}>
     <div className="w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
       {/* ========================================================================= */}
       {/* TOP HEADER: User Greeting + Search + Notifications + Live Refresh Control */}
@@ -200,14 +201,19 @@ export const Dashboard = () => {
 
         {/* Right Header Controls matching reference screenshot */}
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          {/* Search Pill with Transitions.dev Input Clear Dissolve Animation */}
+          {/* Icon-only Search Trigger that expands smoothly on click (/ or Ctrl+K) */}
           <InputClear
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
             onSubmit={handleSearchSubmit}
+            expandable
+            iconOnlyWhenCollapsed
+            enableShortcut
+            collapsedClassName="w-9"
+            expandedClassName="w-72 lg:w-[340px]"
             placeholder="Search customers, loans, payments..."
-            className="hidden md:flex items-center rounded-full bg-white dark:bg-[#141722] text-xs text-[#0c0d12] dark:text-white w-64 lg:w-72 h-9"
+            className="hidden md:flex items-center rounded-full bg-white dark:bg-[#141722] text-xs text-[#0c0d12] dark:text-white h-9"
           />
 
           {/* Notification Bell with Transitions.dev Badge Animation */}
@@ -1061,6 +1067,7 @@ export const Dashboard = () => {
         </div>
       </div>
     </div>
+    </SkeletonHandoff>
   );
 };
 

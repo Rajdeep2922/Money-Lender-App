@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { SkeletonHandoff } from './SkeletonHandoff';
 
 const EASE_OUT_EXPO = [0.22, 1, 0.36, 1];
 
@@ -96,33 +96,7 @@ export const RevealBlock = ({ children, index = 0, className = '', as = 'div' })
 };
 
 /**
- * Smoothly crossfades from skeleton to loaded content only when a loading state occurred,
- * avoiding double animation on cached route switches.
+ * Progressive diagonal skeleton-to-content handoff (re-exported from SkeletonHandoff).
  */
-export const DataCrossfade = ({ isLoading, error, skeleton, errorFallback, children }) => {
-    const shouldReduceMotion = useReducedMotion();
-    const hadLoadingState = useRef(isLoading);
-
-    useEffect(() => {
-        if (isLoading) {
-            hadLoadingState.current = true;
-        }
-    }, [isLoading]);
-
-    if (isLoading) return <>{skeleton}</>;
-    if (error) return <>{errorFallback}</>;
-
-    if (shouldReduceMotion || !hadLoadingState.current) {
-        return <>{children}</>;
-    }
-
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
-        >
-            {children}
-        </motion.div>
-    );
-};
+export const DataCrossfade = SkeletonHandoff;
+export { SkeletonHandoff };

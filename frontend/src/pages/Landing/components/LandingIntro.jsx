@@ -13,6 +13,7 @@ const MIN_VISUAL_MS = 1050;
  */
 export default function LandingIntro({ heroVideoEl, onComplete }) {
   const [displayProgress, setDisplayProgress] = useState(0);
+  const [fontsReady, setFontsReady] = useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
 
   const targetProgressRef = useRef(12);
@@ -94,11 +95,19 @@ export default function LandingIntro({ heroVideoEl, onComplete }) {
       });
     });
 
-    // 2. Web fonts readiness
+    // 2. Web fonts readiness (wait up to 300ms before revealing digits to avoid FOUT font-swap snap)
+    const fontTimeout = setTimeout(() => {
+      if (!cancelled) setFontsReady(true);
+    }, 300);
+
     (typeof document !== 'undefined' && document.fonts?.ready
       ? document.fonts.ready
       : Promise.resolve()
-    ).finally(() => markDone('fonts'));
+    ).finally(() => {
+      clearTimeout(fontTimeout);
+      if (!cancelled) setFontsReady(true);
+      markDone('fonts');
+    });
 
     // 3. Critical above-the-fold Hero dashboard image preload + decode
     const img = new Image();
@@ -121,6 +130,7 @@ export default function LandingIntro({ heroVideoEl, onComplete }) {
 
     return () => {
       cancelled = true;
+      clearTimeout(fontTimeout);
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
@@ -254,7 +264,13 @@ export default function LandingIntro({ heroVideoEl, onComplete }) {
         pointerEvents: isFadingOut ? 'none' : 'auto',
       }}
     >
-      <div className="flex flex-col items-center justify-center text-center">
+      <div
+        className="flex flex-col items-center justify-center text-center"
+        style={{
+          opacity: fontsReady || prefersReduced ? 1 : 0,
+          transition: prefersReduced ? 'none' : 'opacity 220ms ease-out',
+        }}
+      >
         {/* 1. Subtle Money Lender Brand Mark */}
         <BrandLogo size={34} className="mb-6 opacity-95 shadow-sm" />
 

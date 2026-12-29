@@ -47,10 +47,15 @@ export default function Hero({ introComplete = true, onVideoElement }) {
     return () => mql.removeEventListener('change', onChange);
   }, []);
 
+  const [videoFrameReady, setVideoFrameReady] = useState(false);
+
   // Expose video DOM element to LandingIntro so it tracks readiness on the exact same video instance
   useEffect(() => {
     if (isDesktop && onVideoElement && videoRef.current) {
       onVideoElement(videoRef.current);
+      if (videoRef.current.readyState >= 2) {
+        setVideoFrameReady(true);
+      }
     }
   }, [isDesktop, onVideoElement]);
 
@@ -360,7 +365,7 @@ export default function Hero({ introComplete = true, onVideoElement }) {
           {/* ── Layer 1: Background Sky Video (Desktop only: zero mobile download or decoding) ── */}
           <motion.div
             style={{ opacity: videoOpacity }}
-            className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-hidden"
+            className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-hidden bg-gradient-to-b from-[#1b4684] via-[#2c6ab3] to-[#4b8dd6]"
           >
             <video
               ref={videoRef}
@@ -369,7 +374,10 @@ export default function Hero({ introComplete = true, onVideoElement }) {
               muted
               loop
               playsInline
-              className="w-full h-full object-cover"
+              onLoadedData={() => setVideoFrameReady(true)}
+              className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${
+                videoFrameReady ? 'opacity-100' : 'opacity-0'
+              }`}
             />
           </motion.div>
 

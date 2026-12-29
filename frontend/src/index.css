@@ -1343,59 +1343,47 @@ body {
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3), 0 2px 10px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* ─────────────────────────────────────────────────────────
-   Rotating Geometric Star Loader (From Uiverse.io by Shoh2008)
-   ───────────────────────────────────────────────────────── */
-.loader {
-  width: 48px;
-  height: 48px;
-  background: #353535;
-  display: block;
-  margin: 20px auto;
-  position: relative;
-  box-sizing: border-box;
-  animation: rotationBack 1s ease-in-out infinite reverse;
-}
-
-.loader::before {
-  content: '';
-  box-sizing: border-box;
-  left: 0;
-  top: 0;
-  transform: rotate(45deg);
-  position: absolute;
-  width: 48px;
-  height: 48px;
-  background: #2e2e2e;
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.15);
-}
-
-.loader::after {
-  content: '';
-  box-sizing: border-box;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background: rgb(0, 0, 0);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.15);
-}
-
-@keyframes rotationBack {
-  0% {
-    transform: rotate(0deg);
-  }
-
-  100% {
-    transform: rotate(-360deg);
-  }
-}
-
 .t-tilt-glare {
   display: none !important;
+}
+
+/* ─────────────────────────────────────────────────────────
+   Progressive Diagonal Skeleton Handoff (Money Lender)
+   ───────────────────────────────────────────────────────── */
+@keyframes ml-diagonal-reveal {
+  from {
+    clip-path: polygon(0% 0%, 0% 0%, calc(0% - var(--handoff-slant, 14%)) 100%, 0% 100%);
+  }
+  to {
+    clip-path: polygon(0% 0%, calc(100% + var(--handoff-slant, 14%)) 0%, 100% 100%, 0% 100%);
+  }
+}
+
+@keyframes ml-diagonal-skeleton-exit {
+  from {
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, calc(0% - var(--handoff-slant, 14%)) 100%);
+  }
+  to {
+    clip-path: polygon(calc(100% + var(--handoff-slant, 14%)) 0%, 100% 0%, 100% 100%, 100% 100%);
+  }
+}
+
+.ml-handoff-content {
+  animation: ml-diagonal-reveal var(--handoff-dur, 640ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: clip-path;
+}
+
+.ml-handoff-skeleton {
+  animation: ml-diagonal-skeleton-exit var(--handoff-dur, 640ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: clip-path;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-handoff-content,
+  .ml-handoff-skeleton {
+    animation: none !important;
+    clip-path: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
