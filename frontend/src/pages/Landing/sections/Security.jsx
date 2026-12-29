@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ShieldCheck, Lock, Server } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
 const securityFeatures = [
   { icon: Lock, text: 'Enterprise-grade security' },
@@ -40,7 +41,7 @@ export default function Security() {
               </div>
             </div>
           </div>
-          <Link to="/register" className="btn-glow" style={{ flexShrink: 0 }}>
+          <Link to="/register" onClick={triggerDashboardEntryReveal} className="btn-glow" style={{ flexShrink: 0 }}>
             Get Started Now →
           </Link>
         </motion.div>
@@ -96,7 +97,7 @@ export default function Security() {
               })}
             </div>
 
-            <Link to="/register" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', color: '#fff', fontWeight: 700, fontSize: '0.95rem', borderRadius: '0.875rem', padding: '0.875rem', textDecoration: 'none', boxShadow: '0 0 28px rgba(6,182,212,0.4)', border: 'none', width: '100%' }}>
+            <Link to="/register" onClick={triggerDashboardEntryReveal} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', color: '#fff', fontWeight: 700, fontSize: '0.95rem', borderRadius: '0.875rem', padding: '0.875rem', textDecoration: 'none', boxShadow: '0 0 28px rgba(6,182,212,0.4)', border: 'none', width: '100%' }}>
               Get Started Now →
             </Link>
           </div>

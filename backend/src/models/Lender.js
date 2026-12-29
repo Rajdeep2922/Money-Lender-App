@@ -68,13 +68,36 @@ const lenderSchema = new mongoose.Schema({
     companyStamp: {
         type: String, // URL or Base64 for digital stamp
     },
-    termsAndConditions: {
-        type: String, // Default T&C for contracts
-        default: `1. The borrower agrees to repay the loan amount along with interest as per the agreed schedule.
-2. Late payment will attract additional charges as specified in the agreement.
-3. Prepayment is allowed without any penalty.
-4. The lender reserves the right to recall the loan in case of default.
-5. All disputes shall be subject to local jurisdiction.`,
+    activePolicies: {
+        termsId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        loanAgreementId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        interestId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        emiPaymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        foreclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        defaultOverdueId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        privacyId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+        contactId: { type: mongoose.Schema.Types.ObjectId, ref: 'LegalPolicy' },
+    },
+    loanPolicy: {
+        defaultInterestRate: { type: Number, default: 12 },
+        defaultGracePeriodDays: { type: Number, enum: [0, 3, 5, 7, 15, 30], default: 0 },
+        defaultLateFeeType: { type: String, enum: ['none', 'fixed', 'percentage'], default: 'none' },
+        defaultLateFeeValue: { type: Number, default: 0 },
+        defaultForeclosurePolicy: {
+            type: String,
+            enum: ['NOT_ALLOWED', 'WITHOUT_DISCOUNT', 'MANUAL_DISCOUNT'],
+            default: 'WITHOUT_DISCOUNT'
+        },
+        defaultMaxTenureMonths: { type: Number, default: 360 },
+        defaultPaymentMethods: {
+            type: [String],
+            default: ['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE', 'IMPS', 'NEFT']
+        },
+        interestCalculationType: {
+            type: String,
+            enum: ['SIMPLE', 'FLAT', 'REDUCING_BALANCE'],
+            default: 'SIMPLE'
+        },
     },
     invoicePrefix: {
         type: String,
@@ -95,35 +118,21 @@ const lenderSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-// Get lender by ID, or get the most recently updated one
-lenderSchema.statics.getLender = async function (lenderId = null) {
-    let lender;
+lenderSchema.index({ email: 1 }, { unique: true });
 
-    if (lenderId) {
-        // If lenderId provided, find that specific lender
-        lender = await this.findById(lenderId);
+const { AppError } = require('../middleware/errorHandler');
+
+// Get lender by concrete ID; never fall back to another lender or create a default
+lenderSchema.statics.getLender = async function (lenderId) {
+    if (!lenderId) {
+        throw new AppError('Lender not found', 404);
     }
 
+    const lender = await this.findById(lenderId);
     if (!lender) {
-        // Fallback: find the most recently updated lender
-        lender = await this.findOne().sort({ updatedAt: -1 });
+        throw new AppError('Lender not found', 404);
     }
 
-    if (!lender) {
-        // Create default if none exists
-        lender = await this.create({
-            businessName: 'Your Finance Company',
-            ownerName: 'Owner Name',
-            email: 'contact@yourfinance.com',
-            phone: '+91-9999999999',
-            address: {
-                street: '123 Main Street',
-                city: 'Mumbai',
-                state: 'Maharashtra',
-                country: 'India',
-            },
-        });
-    }
     return lender;
 };
 

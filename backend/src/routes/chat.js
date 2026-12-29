@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getMessages } = require('../controllers/chatController');
+const { getMessages, markMessagesAsRead } = require('../controllers/chatController');
 
 /**
  * Dual-auth middleware
@@ -18,12 +18,13 @@ const protectBoth = async (req, res, next) => {
     // ── Mode 1: trackingToken header (guest) ────────────────────────────
     const trackingToken = req.headers['x-tracking-token'];
     if (trackingToken) {
-        // Quick existence check — full validation happens inside verifyAcceptedAccess
-        const exists = await LoanRequest.exists({ trackingToken });
-        if (!exists) {
+        // Load full LoanRequest once and attach so controllers avoid duplicate queries
+        const loanReq = await LoanRequest.findOne({ trackingToken });
+        if (!loanReq) {
             return res.status(401).json({ success: false, message: 'Invalid tracking token' });
         }
         req.guestTrackingToken = trackingToken;
+        req.loanRequest = loanReq;
         return next();
     }
 
@@ -61,5 +62,8 @@ const protectBoth = async (req, res, next) => {
 
 // GET /api/chat/:loanRequestId/messages — message history
 router.get('/:loanRequestId/messages', protectBoth, getMessages);
+
+// POST /api/chat/:loanRequestId/mark-read — mark messages as read
+router.post('/:loanRequestId/mark-read', protectBoth, markMessagesAsRead);
 
 module.exports = router;

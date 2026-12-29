@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, FileText, Zap, CheckCircle2,
+  ArrowLeft, FileText, CheckCircle2,
   ClipboardList, Settings, UserCheck, ShieldOff,
   AlertTriangle, Copyright, XCircle, RefreshCw,
   Scale, Mail,
 } from 'lucide-react';
+import BrandLogo from '../../components/common/BrandLogo';
 
 /* ── Section data for ToC ──────────────────────────── */
 const sections = [
@@ -146,10 +147,8 @@ export default function TermsOfService() {
             </Link>
             <span style={{ color: '#1e293b' }}>|</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ width: '1.5rem', height: '1.5rem', borderRadius: '0.375rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Zap size={11} color="#fff" fill="#fff" />
-              </div>
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lenders</span>
+              <BrandLogo size={24} />
+              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#f1f5f9' }}>Money Lender</span>
             </div>
           </div>
           <span style={{ fontSize: '0.75rem', color: '#334155', fontWeight: 500 }}>Terms of Service</span>

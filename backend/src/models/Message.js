@@ -31,6 +31,28 @@ const messageSchema = new mongoose.Schema(
             type: String,
             enum: ['image', 'pdf', 'document', 'other'],
         },
+        clientMessageId: {
+            type: String,
+            trim: true,
+        },
+        read: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
+        readAt: {
+            type: Date,
+            default: null,
+        },
+        delivered: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
+        deliveredAt: {
+            type: Date,
+            default: null,
+        },
     },
     { timestamps: true }
 );
@@ -45,5 +67,14 @@ messageSchema.pre('save', function (next) {
 
 // Index for fetching messages in a room ordered by time
 messageSchema.index({ loanRequestId: 1, createdAt: 1 });
+// Compound index for fast retrieval of unread messages by room and senderType
+messageSchema.index({ loanRequestId: 1, senderType: 1, read: 1 });
+// Compound index for fast retrieval of undelivered messages
+messageSchema.index({ loanRequestId: 1, senderType: 1, delivered: 1 });
+// Idempotency index for message retries
+messageSchema.index(
+    { loanRequestId: 1, senderId: 1, clientMessageId: 1 },
+    { unique: true, partialFilterExpression: { clientMessageId: { $type: 'string' } } }
+);
 
 module.exports = mongoose.model('Message', messageSchema);

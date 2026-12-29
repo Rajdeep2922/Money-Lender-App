@@ -1,9 +1,19 @@
+const mongoose = require('mongoose');
 const Loan = require('../models/Loan');
 const Customer = require('../models/Customer');
 const Lender = require('../models/Lender');
 const Payment = require('../models/Payment');
+const Invoice = require('../models/Invoice');
 const { AppError } = require('../middleware/errorHandler');
-const { PAGINATION, LOAN_STATUS } = require('../config/constants');
+const { nextDocumentNumber, nextSequence } = require('../utils/sequence');
+const {
+    PAGINATION,
+    LOAN_STATUS,
+    LOAN_COMPLETION_TYPE,
+    FORECLOSURE_POLICY,
+    DISCOUNT_REASON,
+    AGREEMENT_TYPE,
+} = require('../config/constants');
 const {
     calculateMonthlyEMI,
     generateAmortizationSchedule,
@@ -14,10 +24,25 @@ const {
 const { generateDocumentNumber } = require('../utils/formatters');
 const {
     generateLoanAgreement,
+    generateCustomizedAgreement,
     generateLoanStatement,
     generateLoanClosureNOC,
     generateSettlementCertificate
 } = require('../utils/pdfGenerator');
+const {
+    computeForeclosureSettlement,
+    computeLoanStage,
+} = require('../utils/loanCalculations');
+const { buildPolicySnapshot } = require('./legalController');
+const {
+    validateCustomAgreementInput,
+    calculateTotalRepayment,
+    detectMismatch,
+    generatePreviewText,
+} = require('../utils/customAgreementValidator');
+const { lenderIdOf } = require('../utils/tenant');
+
+const ALLOWED_LOAN_SORTS = ['createdAt', '-createdAt', 'loanNumber', '-loanNumber', 'principal', '-principal'];
 
 
 /**
@@ -25,6 +50,7 @@ const {
  */
 exports.listLoans = async (req, res, next) => {
     try {
+        const lenderId = lenderIdOf(req);
         const {
             page = PAGINATION.DEFAULT_PAGE,
             limit = PAGINATION.DEFAULT_LIMIT,
@@ -34,27 +60,25 @@ exports.listLoans = async (req, res, next) => {
             search
         } = req.query;
 
-        const filter = {};
+        const safePage = Math.max(1, parseInt(page, 10) || PAGINATION.DEFAULT_PAGE);
+        const safeLimit = Math.min(Math.max(1, parseInt(limit, 10) || PAGINATION.DEFAULT_LIMIT), PAGINATION.MAX_LIMIT);
+        const safeSort = ALLOWED_LOAN_SORTS.includes(sortBy) ? sortBy : '-createdAt';
 
-        // SECURITY: Filter by lender to isolate user data
-        if (req.user && req.user.lenderId) {
-            filter.lenderId = req.user.lenderId;
-        }
+        const filter = { lenderId, isDeleted: { $ne: true } };
 
         if (customerId) filter.customerId = customerId;
         if (status) filter.status = status;
 
         if (search) {
-            // Find customers that match the name (also filter by lenderId)
+            const escaped = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
             const customerFilter = {
+                lenderId,
                 $or: [
-                    { firstName: new RegExp(search, 'i') },
-                    { lastName: new RegExp(search, 'i') },
+                    { firstName: regex },
+                    { lastName: regex },
                 ]
             };
-            if (req.user && req.user.lenderId) {
-                customerFilter.lenderId = req.user.lenderId;
-            }
             const matchingCustomers = await Customer.find(customerFilter).select('_id');
 
             const customerIds = matchingCustomers.map(c => c._id);
@@ -62,16 +86,16 @@ exports.listLoans = async (req, res, next) => {
             filter.$and = filter.$and || [];
             filter.$and.push({
                 $or: [
-                    { loanNumber: new RegExp(search, 'i') },
+                    { loanNumber: regex },
                     { customerId: { $in: customerIds } }
                 ]
             });
         }
 
         const loans = await Loan.find(filter)
-            .sort(sortBy)
-            .limit(Math.min(limit * 1, PAGINATION.MAX_LIMIT))
-            .skip((page - 1) * limit)
+            .sort(safeSort)
+            .limit(safeLimit)
+            .skip((safePage - 1) * safeLimit)
             .populate('customerId', 'firstName lastName email phone');
 
         const total = await Loan.countDocuments(filter);
@@ -80,10 +104,10 @@ exports.listLoans = async (req, res, next) => {
             success: true,
             loans,
             pagination: {
-                page: Number(page),
-                limit: Number(limit),
+                page: safePage,
+                limit: safeLimit,
                 total,
-                pages: Math.ceil(total / limit),
+                pages: Math.ceil(total / safeLimit),
             },
         });
     } catch (error) {
@@ -96,7 +120,8 @@ exports.listLoans = async (req, res, next) => {
  */
 exports.getLoan = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id)
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId, isDeleted: { $ne: true } })
             .populate('customerId', 'firstName lastName email phone address');
 
         if (!loan) {
@@ -117,16 +142,31 @@ exports.getLoan = async (req, res, next) => {
  */
 exports.createLoan = async (req, res, next) => {
     try {
-        const { customerId, principal, monthlyInterestRate, loanDurationMonths, startDate, notes, interestType = 'simple', manualEMI } = req.body;
+        const lenderId = lenderIdOf(req);
+        const {
+            customerId,
+            principal,
+            monthlyInterestRate,
+            loanDurationMonths,
+            startDate,
+            notes,
+            interestType = 'simple',
+            manualEMI,
+            // Per-loan policy overrides (fall back to lender defaults if not provided)
+            gracePeriodDays,
+            lateFeeType,
+            lateFeeValue,
+            foreclosurePolicy,
+        } = req.body;
 
-        // Verify customer exists
-        const customer = await Customer.findById(customerId);
+        // Verify customer exists and belongs to this lender
+        const customer = await Customer.findOne({ _id: customerId, lenderId, isDeleted: { $ne: true } });
         if (!customer) {
             return next(new AppError('Customer not found', 404));
         }
 
         // Get lender for prefix
-        const lender = await Lender.getLender(req.user?.lenderId);
+        const lender = await Lender.getLender(lenderId);
 
         console.log('createLoan received:', { manualEMI, interestType, monthlyInterestRate, principal, loanDurationMonths });
 
@@ -152,25 +192,19 @@ exports.createLoan = async (req, res, next) => {
         const totalAmountPayable = monthlyEMI * loanDurationMonths;
         const totalInterestAmount = totalAmountPayable - principal;
 
-        // Generate unique loan number
-        // Generate unique loan number
-        // Find the last created loan to determine the next sequence number
-        const lastLoan = await Loan.findOne({}, { loanNumber: 1 }).sort({ createdAt: -1 });
-        let nextSequence = 0;
-
-        if (lastLoan && lastLoan.loanNumber) {
-            const parts = lastLoan.loanNumber.split('-');
-            const lastSeq = parseInt(parts[parts.length - 1], 10);
-            if (!isNaN(lastSeq)) {
-                nextSequence = lastSeq;
-            }
-        }
-
-        const loanNumber = generateDocumentNumber(lender.loanPrefix, nextSequence);
+        // Generate unique loan number atomically via Counter
+        const loanNumber = await nextDocumentNumber(`loan:${lenderId}`, lender.loanPrefix || 'LN');
 
         // Calculate end date
         const endDate = new Date(loanStartDate);
         endDate.setMonth(endDate.getMonth() + loanDurationMonths);
+
+        // Resolve per-loan policy: use provided overrides, else fall back to lender defaults
+        const lenderPolicy = lender.loanPolicy || {};
+        const resolvedGracePeriod   = (gracePeriodDays !== undefined) ? Number(gracePeriodDays)  : (lenderPolicy.defaultGracePeriodDays  || 0);
+        const resolvedLateFeeType   = lateFeeType   || lenderPolicy.defaultLateFeeType   || 'none';
+        const resolvedLateFeeValue  = (lateFeeValue  !== undefined) ? Number(lateFeeValue)   : (lenderPolicy.defaultLateFeeValue   || 0);
+        const resolvedForeclosure   = foreclosurePolicy || lenderPolicy.defaultForeclosurePolicy || FORECLOSURE_POLICY.WITHOUT_DISCOUNT;
 
         const loan = new Loan({
             customerId,
@@ -185,10 +219,16 @@ exports.createLoan = async (req, res, next) => {
             totalAmountPayable,
             totalInterestAmount,
             remainingBalance: totalAmountPayable,
+            nextDueDate: amortizationSchedule[0]?.dueDate || null,
             amortizationSchedule,
             status: LOAN_STATUS.PENDING_APPROVAL,
             notes,
-            lenderId: req.user && req.user.lenderId ? req.user.lenderId : undefined,
+            lenderId,
+            // Policy fields
+            gracePeriodDays:    resolvedGracePeriod,
+            lateFeeType:        resolvedLateFeeType,
+            lateFeeValue:       resolvedLateFeeValue,
+            foreclosurePolicy:  resolvedForeclosure,
         });
 
         await loan.save();
@@ -199,6 +239,9 @@ exports.createLoan = async (req, res, next) => {
             loan,
         });
     } catch (error) {
+        if (error?.code === 11000) {
+            return next(new AppError('Duplicate loan number conflict, please retry', 409));
+        }
         next(error);
     }
 };
@@ -208,19 +251,17 @@ exports.createLoan = async (req, res, next) => {
  */
 exports.approveLoan = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOneAndUpdate(
+            { _id: req.params.id, lenderId, isDeleted: { $ne: true }, status: LOAN_STATUS.PENDING_APPROVAL },
+            { $set: { status: LOAN_STATUS.ACTIVE, approvalDate: new Date() } },
+            { new: true }
+        );
 
         if (!loan) {
-            return next(new AppError('Loan not found', 404));
+            const exists = await Loan.exists({ _id: req.params.id, lenderId, isDeleted: { $ne: true } });
+            return next(new AppError(exists ? 'Loan is no longer pending approval' : 'Loan not found', exists ? 409 : 404));
         }
-
-        if (loan.status !== LOAN_STATUS.PENDING_APPROVAL) {
-            return next(new AppError('Only pending loans can be approved', 400));
-        }
-
-        loan.status = LOAN_STATUS.ACTIVE;
-        loan.approvalDate = new Date();
-        await loan.save();
 
         res.json({
             success: true,
@@ -237,7 +278,8 @@ exports.approveLoan = async (req, res, next) => {
  */
 exports.getAmortizationSchedule = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId });
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
@@ -289,7 +331,8 @@ exports.getAmortizationSchedule = async (req, res, next) => {
  */
 exports.getCurrentBalance = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId });
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
@@ -317,7 +360,8 @@ exports.getCurrentBalance = async (req, res, next) => {
  */
 exports.updateLoan = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId });
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
@@ -385,18 +429,17 @@ exports.updateLoan = async (req, res, next) => {
  */
 exports.cancelLoan = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOneAndUpdate(
+            { _id: req.params.id, lenderId, isDeleted: { $ne: true }, status: LOAN_STATUS.PENDING_APPROVAL },
+            { $set: { status: LOAN_STATUS.CLOSED } },
+            { new: true }
+        );
 
         if (!loan) {
-            return next(new AppError('Loan not found', 404));
+            const exists = await Loan.exists({ _id: req.params.id, lenderId, isDeleted: { $ne: true } });
+            return next(new AppError(exists ? 'Only pending loans can be cancelled' : 'Loan not found', exists ? 409 : 404));
         }
-
-        if (loan.status !== LOAN_STATUS.PENDING_APPROVAL) {
-            return next(new AppError('Only pending loans can be cancelled', 400));
-        }
-
-        loan.status = LOAN_STATUS.CLOSED;
-        await loan.save();
 
         res.json({
             success: true,
@@ -412,16 +455,41 @@ exports.cancelLoan = async (req, res, next) => {
  */
 exports.downloadAgreement = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id)
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId })
             .populate('customerId', 'firstName lastName email phone address aadhaarNumber panNumber signature photo');
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
         }
 
-        const lender = await Lender.getLender(req.user?.lenderId);
+        const lender = await Lender.getLender(lenderId);
 
-        const pdfDoc = await generateLoanAgreement(loan, lender);
+        // ── ROUTE CUSTOMIZED AGREEMENT (if approved) ──
+        if (loan.agreementSnapshot?.agreementType === AGREEMENT_TYPE.CUSTOMIZED && loan.agreementSnapshot?.customAgreementDetails?.approvedAt) {
+            const pdfDoc = await generateCustomizedAgreement(loan.agreementSnapshot, lender);
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', `attachment; filename=Agreement-${loan.loanNumber}.pdf`);
+            pdfDoc.pipe(res);
+            pdfDoc.end();
+            return;
+        }
+
+        // Build immutable snapshot if not yet generated (first download)
+        if (!loan.agreementSnapshot || !loan.agreementSnapshot.agreementVersion) {
+            const snapshot = await buildPolicySnapshot(lenderId);
+            const versionSeq = await nextSequence(`agreement:${lenderId}`);
+            const agreementVersion = `v${versionSeq}.0`;
+            loan.agreementSnapshot = {
+                ...snapshot,
+                agreementVersion,
+                generatedAt: new Date(),
+            };
+            loan.agreementGeneratedAt = new Date();
+            await loan.save();
+        }
+
+        const pdfDoc = await generateLoanAgreement(loan, lender, loan.agreementSnapshot);
 
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename=Agreement-${loan.loanNumber}.pdf`);
@@ -437,15 +505,16 @@ exports.downloadAgreement = async (req, res, next) => {
  */
 exports.downloadStatement = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id)
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId })
             .populate('customerId', 'firstName lastName email phone address aadhaarNumber panNumber photo');
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
         }
 
-        const lender = await Lender.getLender(req.user?.lenderId);
-        const payments = await Payment.find({ loanId: loan._id }).sort({ paymentDate: -1 });
+        const lender = await Lender.getLender(lenderId);
+        const payments = await Payment.find({ loanId: loan._id, lenderId }).sort({ paymentDate: -1 });
 
         const pdfDoc = await generateLoanStatement(loan, lender, payments);
 
@@ -462,64 +531,102 @@ exports.downloadStatement = async (req, res, next) => {
  * Foreclose/Early Settlement of a loan
  */
 exports.forecloseLoan = async (req, res, next) => {
+    const session = await mongoose.startSession();
     try {
-        const { settlementAmount, discount = 0, notes, paymentMethod = 'cash', bankDetails = {} } = req.body;
-        const loan = await Loan.findById(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const {
+            discount = 0,
+            discountReason,
+            remarks,
+            paymentMethod = 'CASH',
+            bankDetails = {},
+        } = req.body;
+        const idempotencyKey = req.get('Idempotency-Key') || `FORECLOSE-${req.params.id}`;
 
-        if (!loan) {
-            return next(new AppError('Loan not found', 404));
-        }
+        let result;
+        await session.withTransaction(async () => {
+            const loan = await Loan.findOne({
+                _id: req.params.id,
+                lenderId,
+                isDeleted: { $ne: true },
+            }).session(session);
 
-        if (loan.status !== LOAN_STATUS.ACTIVE) {
-            return next(new AppError('Only active loans can be foreclosed', 400));
-        }
+            if (!loan) throw new AppError('Loan not found', 404);
+            if (loan.status !== LOAN_STATUS.ACTIVE) {
+                throw new AppError('Only active loans can be foreclosed', 409);
+            }
 
-        // Calculate final settlement
-        const originalBalance = loan.remainingBalance;
-        const finalAmount = settlementAmount || (originalBalance - Number(discount));
+            const policy = loan.foreclosurePolicy || FORECLOSURE_POLICY.WITHOUT_DISCOUNT;
+            const { settlementAmount, discountApplied, error } = computeForeclosureSettlement(
+                loan.remainingBalance,
+                policy,
+                Number(discount)
+            );
+            if (error) throw new AppError(error, 400);
 
-        // Record final settlement payment with all required fields
-        const payment = new Payment({
-            loanId: loan._id,
-            customerId: loan.customerId,
-            paymentNumber: loan.paymentsReceived + 1,
-            amountPaid: finalAmount,
-            principalPortion: originalBalance, // Full principal paid off
-            interestPortion: 0, // No additional interest for settlement
-            balanceAfterPayment: 0, // Loan is fully closed
-            paymentDate: new Date(),
-            paymentMethod,
-            notes: notes || 'Early Settlement / Loan Closure',
-            referenceId: `SETTLEMENT-${loan.loanNumber}`,
-            bankDetails: bankDetails
+            if (policy === FORECLOSURE_POLICY.MANUAL_DISCOUNT && discountApplied > 0) {
+                if (!discountReason || !Object.values(DISCOUNT_REASON).includes(discountReason)) {
+                    throw new AppError('A valid discount reason is required for manual discount foreclosure', 400);
+                }
+            }
+
+            const originalBalance = loan.remainingBalance;
+            const paymentNumber = loan.paymentsReceived + 1;
+
+            await Payment.create([{
+                loanId: loan._id,
+                customerId: loan.customerId,
+                lenderId,
+                idempotencyKey,
+                paymentNumber,
+                amountPaid: settlementAmount,
+                principalPortion: originalBalance,
+                interestPortion: 0,
+                balanceAfterPayment: 0,
+                paymentDate: new Date(),
+                paymentMethod: paymentMethod ? paymentMethod.toLowerCase() : 'cash',
+                notes: remarks || 'Foreclosure / Early Settlement',
+                referenceId: `FORECLOSURE-${loan.loanNumber}`,
+                bankDetails,
+            }], { session });
+
+            loan.status = LOAN_STATUS.FORECLOSED;
+            loan.completionType = LOAN_COMPLETION_TYPE.FORECLOSED;
+            loan.foreclosureDate = new Date();
+            loan.foreclosureDiscount = discountApplied;
+            loan.foreclosureSettlementAmount = settlementAmount;
+            loan.foreclosureRemarks = remarks || 'Foreclosure / Early Settlement';
+            loan.foreclosedBy = req.user?.name || req.user?.email || 'Lender';
+            if (discountReason) loan.discountReason = discountReason;
+            loan.settlementBalance = originalBalance;
+            loan.settlementAmount = settlementAmount;
+            loan.settlementDiscount = discountApplied;
+            loan.settlementPaymentMethod = paymentMethod;
+            loan.settlementNotes = remarks || 'Foreclosure / Early Settlement';
+            loan.settlementDate = new Date();
+            loan.settlementBankDetails = bankDetails;
+            loan.paymentsReceived = paymentNumber;
+            loan.remainingBalance = 0;
+            loan.nextDueDate = null;
+            await loan.save({ session });
+
+            result = { settlementAmount, discountApplied, loanId: loan._id };
         });
-
-        await payment.save();
-
-
-
-        // Store settlement details and close loan
-        loan.status = LOAN_STATUS.CLOSED;
-        loan.settlementBalance = originalBalance;
-        loan.settlementAmount = finalAmount;
-        loan.settlementDiscount = Number(discount) || 0;
-        loan.settlementPaymentMethod = paymentMethod;
-        loan.settlementNotes = notes || 'Early Settlement / Loan Closure';
-        loan.settlementDate = new Date();
-        loan.settlementBankDetails = bankDetails;
-        loan.remainingBalance = 0;
-        loan.notes = `${loan.notes || ''}\n[SETTLED ${new Date().toLocaleDateString()}]`;
-        await loan.save();
-
 
         res.json({
             success: true,
-            message: 'Loan settled and closed successfully',
-            settlementAmount: finalAmount,
-            loanId: loan._id
+            message: 'Loan foreclosed successfully',
+            settlementAmount: result.settlementAmount,
+            discountApplied: result.discountApplied,
+            loanId: result.loanId,
         });
     } catch (error) {
+        if (error?.code === 11000) {
+            return next(new AppError('Foreclosure already processed or in progress', 409));
+        }
         next(error);
+    } finally {
+        await session.endSession();
     }
 };
 
@@ -529,18 +636,19 @@ exports.forecloseLoan = async (req, res, next) => {
  */
 exports.downloadNOC = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id)
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId })
             .populate('customerId', 'firstName lastName email phone address aadhaarNumber panNumber');
 
         if (!loan) {
             return next(new AppError('Loan not found', 404));
         }
 
-        if (loan.status !== LOAN_STATUS.CLOSED && loan.status !== LOAN_STATUS.COMPLETED) {
-            return next(new AppError('NOC can only be generated for closed or completed loans', 400));
+        if (![LOAN_STATUS.CLOSED, LOAN_STATUS.COMPLETED, LOAN_STATUS.FORECLOSED].includes(loan.status)) {
+            return next(new AppError('NOC can only be generated for closed, completed, or foreclosed loans', 400));
         }
 
-        const lender = await Lender.getLender(req.user?.lenderId);
+        const lender = await Lender.getLender(lenderId);
         const pdfDoc = await generateLoanClosureNOC(loan, lender);
 
         res.setHeader('Content-Type', 'application/pdf');
@@ -556,37 +664,42 @@ exports.downloadNOC = async (req, res, next) => {
  */
 exports.updateLoanStatus = async (req, res, next) => {
     try {
+        const lenderId = lenderIdOf(req);
         const { status } = req.body;
-        const loan = await Loan.findById(req.params.id);
-
-        if (!loan) {
-            return next(new AppError('Loan not found', 404));
-        }
-
-        // Validate Status Transition
         const allowedStatuses = [LOAN_STATUS.PENDING_APPROVAL, LOAN_STATUS.APPROVED, LOAN_STATUS.ACTIVE];
 
         if (!allowedStatuses.includes(status)) {
             return next(new AppError('Invalid status update. Only Pending, Approved, or Active status can be set manually.', 400));
         }
 
+        let loan;
         if (status === LOAN_STATUS.PENDING_APPROVAL) {
-            // Check if payments exist
-            if (loan.paymentsReceived > 0) {
-                return next(new AppError('Cannot revert to Pending: Payments have already been recorded.', 400));
+            loan = await Loan.findOneAndUpdate(
+                { _id: req.params.id, lenderId, isDeleted: { $ne: true }, paymentsReceived: 0 },
+                { $set: { status: LOAN_STATUS.PENDING_APPROVAL }, $unset: { approvalDate: 1 } },
+                { new: true }
+            );
+            if (!loan) {
+                const exists = await Loan.exists({ _id: req.params.id, lenderId, isDeleted: { $ne: true } });
+                return next(new AppError(exists ? 'Cannot revert to Pending: Payments have already been recorded.' : 'Loan not found', exists ? 409 : 404));
             }
-            loan.status = LOAN_STATUS.PENDING_APPROVAL;
-            loan.approvalDate = undefined; // Clear approval date
         } else {
-            // For Approved or Active
-            loan.status = status;
-            // Set approval date if not already set
-            if (!loan.approvalDate) {
-                loan.approvalDate = new Date();
+            loan = await Loan.findOneAndUpdate(
+                { _id: req.params.id, lenderId, isDeleted: { $ne: true } },
+                [
+                    {
+                        $set: {
+                            status,
+                            approvalDate: { $ifNull: ['$approvalDate', new Date()] },
+                        },
+                    },
+                ],
+                { new: true }
+            );
+            if (!loan) {
+                return next(new AppError('Loan not found', 404));
             }
         }
-
-        await loan.save();
 
         res.json({
             success: true,
@@ -599,23 +712,86 @@ exports.updateLoanStatus = async (req, res, next) => {
 };
 
 /**
- * Delete loan
+ * Soft delete loan (rejects when payments exist unless ?cascade=true in a transaction)
  */
 exports.deleteLoan = async (req, res, next) => {
+    const session = await mongoose.startSession();
     try {
-        const loan = await Loan.findByIdAndDelete(req.params.id);
+        const lenderId = lenderIdOf(req);
+        const cascade = req.query.cascade === 'true';
 
-        if (!loan) {
-            return next(new AppError('Loan not found', 404));
-        }
+        await session.withTransaction(async () => {
+            const loan = await Loan.findOne({ _id: req.params.id, lenderId, isDeleted: { $ne: true } }).session(session);
+            if (!loan) {
+                throw new AppError('Loan not found', 404);
+            }
 
-        // Optional: Delete related payments and invoices
-        // await Payment.deleteMany({ loanId: loan._id });
-        // await Invoice.deleteMany({ loanId: loan._id });
+            const paymentCount = await Payment.countDocuments({ loanId: loan._id, lenderId }).session(session);
+            if (paymentCount > 0 && !cascade) {
+                throw new AppError('Cannot delete loan with recorded payments without explicit cascade', 409);
+            }
+
+            loan.isDeleted = true;
+            loan.deletedAt = new Date();
+            await loan.save({ session });
+
+            if (cascade) {
+                await Invoice.updateMany(
+                    { loanId: loan._id, lenderId },
+                    { $set: { status: 'cancelled' } },
+                    { session }
+                );
+            }
+        });
 
         res.json({
             success: true,
             message: 'Loan deleted successfully',
+        });
+    } catch (error) {
+        next(error);
+    } finally {
+        await session.endSession();
+    }
+};
+
+/**
+ * Mark loan as COMPLETED (all EMIs paid)
+ */
+exports.completeLoan = async (req, res, next) => {
+    try {
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                lenderId,
+                isDeleted: { $ne: true },
+                status: LOAN_STATUS.ACTIVE,
+                remainingBalance: { $lte: 0 },
+            },
+            {
+                $set: {
+                    status: LOAN_STATUS.COMPLETED,
+                    completionType: LOAN_COMPLETION_TYPE.COMPLETED,
+                    nextDueDate: null,
+                },
+            },
+            { new: true }
+        );
+
+        if (!loan) {
+            const existing = await Loan.findOne({ _id: req.params.id, lenderId, isDeleted: { $ne: true } });
+            if (!existing) return next(new AppError('Loan not found', 404));
+            if (existing.status !== LOAN_STATUS.ACTIVE) {
+                return next(new AppError('Only active loans can be marked as completed', 409));
+            }
+            return next(new AppError('Cannot complete loan — outstanding balance remaining', 409));
+        }
+
+        res.json({
+            success: true,
+            message: 'Loan marked as completed',
+            loan,
         });
     } catch (error) {
         next(error);
@@ -627,7 +803,8 @@ exports.deleteLoan = async (req, res, next) => {
  */
 exports.downloadSettlementCertificate = async (req, res, next) => {
     try {
-        const loan = await Loan.findById(req.params.id)
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId })
             .populate('customerId')
             .populate('lenderId');
 
@@ -639,7 +816,7 @@ exports.downloadSettlementCertificate = async (req, res, next) => {
             return next(new AppError('Settlement certificate is only available for closed loans', 400));
         }
 
-        const lender = loan.lenderId || await Lender.findOne();
+        const lender = loan.lenderId || await Lender.getLender(lenderId);
 
         // Get settlement data from loan or construct from history
         const settlementData = {
@@ -663,3 +840,121 @@ exports.downloadSettlementCertificate = async (req, res, next) => {
         next(error);
     }
 };
+
+/**
+ * Preview Customized Loan Agreement (Deterministic, no DB persistence)
+ */
+exports.previewCustomAgreement = async (req, res, next) => {
+    try {
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId })
+            .populate('customerId', 'firstName lastName phone');
+
+        if (!loan) {
+            return next(new AppError('Loan not found', 404));
+        }
+
+        const { isValid, errors, sanitizedData } = validateCustomAgreementInput(req.body);
+        if (!isValid) {
+            return next(new AppError(`Validation failed: ${errors.join(', ')}`, 400));
+        }
+
+        const warnings = detectMismatch(
+            sanitizedData.loanAmount,
+            sanitizedData.repaymentAmount,
+            sanitizedData.repaymentFrequency,
+            sanitizedData.tenureMonths
+        );
+
+        const totalRepayment = calculateTotalRepayment(
+            sanitizedData.repaymentAmount,
+            sanitizedData.repaymentFrequency,
+            sanitizedData.tenureMonths
+        );
+
+        const previewText = generatePreviewText(sanitizedData, warnings);
+
+        res.json({
+            success: true,
+            data: {
+                previewText,
+                warnings,
+                totalRepayment,
+                sanitizedData,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Approve Customized Loan Agreement (Write-once, immutable snapshot)
+ */
+exports.approveCustomAgreement = async (req, res, next) => {
+    try {
+        const lenderId = lenderIdOf(req);
+        const loan = await Loan.findOne({ _id: req.params.id, lenderId });
+        if (!loan) {
+            return next(new AppError('Loan not found', 404));
+        }
+
+        // Write-Once Immutability Safeguard:
+        // If ANY agreementSnapshot already exists (Standard or Customized), reject with 409 Conflict
+        if (loan.agreementSnapshot && (loan.agreementSnapshot.agreementVersion || loan.agreementGeneratedAt)) {
+            return next(new AppError('An agreement has already been generated for this loan', 409));
+        }
+
+        const { isValid, errors, sanitizedData } = validateCustomAgreementInput(req.body);
+        if (!isValid) {
+            return next(new AppError(`Validation failed: ${errors.join(', ')}`, 400));
+        }
+
+        const warnings = detectMismatch(
+            sanitizedData.loanAmount,
+            sanitizedData.repaymentAmount,
+            sanitizedData.repaymentFrequency,
+            sanitizedData.tenureMonths
+        );
+
+        const totalRepayment = calculateTotalRepayment(
+            sanitizedData.repaymentAmount,
+            sanitizedData.repaymentFrequency,
+            sanitizedData.tenureMonths
+        );
+
+        const previewText = generatePreviewText(sanitizedData, warnings);
+
+        // Build policy snapshot from legal center
+        const snapshot = await buildPolicySnapshot(lenderId);
+        const versionSeq = await nextSequence(`agreement:${lenderId}`);
+        const agreementVersion = `v${versionSeq}.0`;
+
+        loan.agreementSnapshot = {
+            ...snapshot,
+            agreementType: AGREEMENT_TYPE.CUSTOMIZED,
+            agreementVersion,
+            snapshotDate: new Date(),
+            generatedAt: new Date(),
+            customAgreementDetails: {
+                ...sanitizedData,
+                totalRepayment,
+                warnings,
+                generatedContent: previewText,
+                approvedAt: new Date(),
+            },
+        };
+        loan.agreementGeneratedAt = new Date();
+
+        await loan.save();
+
+        res.json({
+            success: true,
+            message: 'Customized agreement approved successfully',
+            agreementSnapshot: loan.agreementSnapshot,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+

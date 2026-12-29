@@ -4,6 +4,8 @@ import { Search, Loader2, CheckCircle, Clock, XCircle, MessageSquare, Send, Pape
 import { io } from 'socket.io-client';
 import api from '../../services/api';
 import { formatDistanceToNow } from '../../utils/dateUtils';
+import MessageStatusTicks from '../../components/chat/MessageStatusTicks';
+import { safeAttachmentUrl } from '../../utils/safeUrl';
 import toast from 'react-hot-toast';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
@@ -23,11 +25,14 @@ const STORAGE_KEY = 'ml_last_tracked_phone';
  */
 const TrackLoanRequest = ({ onClose, initialPhone }) => {
     const savedPhone = localStorage.getItem(STORAGE_KEY) || '';
-    const [phone, setPhone] = useState(initialPhone || savedPhone);
+    const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const urlPhone = searchParams?.get('phone') || '';
+    const [phone, setPhone] = useState(initialPhone || urlPhone || savedPhone);
     const [requests, setRequests] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [activeChat, setActiveChat] = useState(null);
+    const [guestSocket, setGuestSocket] = useState(null);
 
     const doTrack = async (phoneNumber) => {
         const cleaned = phoneNumber.trim();
@@ -48,12 +53,36 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
 
     const handleTrack = () => doTrack(phone);
 
-    // Auto-load if we already have a saved/initial phone
+    // Auto-load if we already have a saved/initial/URL phone
     useEffect(() => {
-        const autoPhone = initialPhone || savedPhone;
+        const autoPhone = initialPhone || urlPhone || savedPhone;
         if (autoPhone) doTrack(autoPhone);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Connect guest socket when accepted loan request with trackingToken is loaded
+    useEffect(() => {
+        const acceptedReq = requests?.find(r => r.status === 'accepted' && r.trackingToken);
+        if (!acceptedReq) {
+            if (guestSocket) {
+                guestSocket.disconnect();
+                setGuestSocket(null);
+            }
+            return;
+        }
+
+        const socket = io(SOCKET_URL, {
+            auth: { trackingToken: acceptedReq.trackingToken },
+            transports: ['websocket', 'polling'],
+        });
+
+        setGuestSocket(socket);
+
+        return () => {
+            socket.disconnect();
+            setGuestSocket(null);
+        };
+    }, [requests]);
 
     // Listen for open-track-request event (fired from PublicLoanFlow success screen)
     useEffect(() => {
@@ -110,6 +139,7 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
                                 key="chat"
                                 request={activeChat.request}
                                 trackingToken={activeChat.trackingToken}
+                                socket={guestSocket}
                             />
                         ) : (
                             <motion.div key="track" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-6 space-y-5">
@@ -121,26 +151,35 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
                                         onChange={e => setPhone(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleTrack()}
                                         placeholder="Enter your registered phone number"
-                                        className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-teal-500 transition-colors"
+                                        className="flex-1 bg-black/40 border border-white/[0.1] rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-primary transition-colors font-mono"
                                     />
                                     <button
                                         onClick={handleTrack}
                                         disabled={loading}
-                                        className="px-4 py-2.5 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-xl font-semibold text-sm hover:shadow-lg transition-all disabled:opacity-60 flex items-center gap-2"
+                                        className="px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-semibold text-xs tracking-tight shadow-sm active:scale-[0.98] transition-all disabled:opacity-60 flex items-center gap-2"
                                     >
                                         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                                         {loading ? '' : 'Track'}
                                     </button>
                                 </div>
 
-                                {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+                                {error && (
+                                    <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs text-center">
+                                        {error}
+                                    </div>
+                                )}
 
                                 {/* Results */}
-                                {requests && (
+                                {requests && requests.length === 0 && (
+                                    <div className="text-center py-8 text-gray-400 text-xs">
+                                        No loan requests found for this phone number.
+                                    </div>
+                                )}
+
+                                {requests && requests.length > 0 && (
                                     <div className="space-y-3">
-                                        {requests.length === 0 ? (
-                                            <p className="text-gray-500 text-center py-8">No requests found.</p>
-                                        ) : requests.map(req => {
+                                        <p className="text-xs text-gray-400 font-medium">Found {requests.length} request(s):</p>
+                                        {requests.map(req => {
                                             const cfg = STATUS_CONFIG[req.status] || STATUS_CONFIG.pending;
                                             const StatusIcon = cfg.icon;
                                             return (
@@ -158,7 +197,7 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
                                                     </div>
 
                                                     {req.status === 'pending' && (
-                                                        <p className="text-yellow-300/70 text-xs mt-3 text-center">
+                                                        <p className="text-amber-300/70 text-xs mt-3 text-center">
                                                             ⏳ Waiting for lender to respond…
                                                         </p>
                                                     )}
@@ -172,7 +211,7 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
                                                     {req.status === 'accepted' && req.trackingToken && (
                                                         <button
                                                             onClick={() => setActiveChat({ request: req, trackingToken: req.trackingToken })}
-                                                            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-bold rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 transition-all"
+                                                            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm active:scale-[0.98] transition-all"
                                                         >
                                                             <MessageSquare className="w-4 h-4" />
                                                             Open Chat with Lender
@@ -200,7 +239,7 @@ const TrackLoanRequest = ({ onClose, initialPhone }) => {
 };
 
 /* ── Embedded guest chat window ─────────────────────────────────────────── */
-const GuestChatWindow = ({ request, trackingToken }) => {
+const GuestChatWindow = ({ request, trackingToken, socket: propSocket }) => {
     const [messages, setMessages] = useState([]);
     const [text, setText] = useState('');
     const [joined, setJoined] = useState(false);
@@ -212,21 +251,28 @@ const GuestChatWindow = ({ request, trackingToken }) => {
     const loanRequestId = request._id;
 
     useEffect(() => {
-        const socket = io(SOCKET_URL, {
+        const socket = propSocket || io(SOCKET_URL, {
             auth: { trackingToken },
             transports: ['websocket', 'polling'],
         });
         socketRef.current = socket;
 
-        socket.on('authenticated', () => {
+        const joinRoom = () => {
             setConnected(true);
             socket.emit('join_room', { loanRequestId }, (ack) => {
                 if (ack?.success) setJoined(true);
                 else toast.error(ack?.message || 'Could not join chat');
             });
-        });
+        };
 
-        socket.on('auth_error', ({ message }) => toast.error(message));
+        if (socket.connected) {
+            joinRoom();
+        } else {
+            socket.on('authenticated', joinRoom);
+        }
+
+        const handleAuthError = ({ message }) => toast.error(message);
+        socket.on('auth_error', handleAuthError);
 
         // Load message history — send trackingToken in header so backend can auth without JWT
         api.get(`/chat/${loanRequestId}/messages`, {
@@ -235,12 +281,49 @@ const GuestChatWindow = ({ request, trackingToken }) => {
             .then(r => setMessages(r.data.data || []))
             .catch(err => console.warn('History load failed:', err.response?.data?.message || err.message));
 
-        socket.on('new_message', (msg) => {
+        const handleNewMessage = (msg) => {
             setMessages(prev => prev.some(m => m._id === msg._id) ? prev : [...prev, msg]);
-        });
+            // If message is from lender while guest is viewing, mark read via socket
+            if (msg.senderType === 'lender') {
+                socket.emit('mark_read', { loanRequestId });
+            }
+        };
+        socket.on('new_message', handleNewMessage);
 
-        return () => socket.disconnect();
-    }, [loanRequestId, trackingToken]);
+        // Listen for delivery updates (when lender comes online)
+        const handleDelivered = ({ loanRequestId: targetId, messageIds, deliveredAt }) => {
+            if (targetId !== loanRequestId) return;
+            setMessages(prev => prev.map(m =>
+                (!messageIds || messageIds.includes(m._id)) && !m.read
+                    ? { ...m, delivered: true, deliveredAt: deliveredAt || m.deliveredAt }
+                    : m
+            ));
+        };
+        socket.on('messages_delivered', handleDelivered);
+
+        // Listen for seen updates (when lender opens/reads guest messages)
+        const handleSeen = ({ loanRequestId: targetId, readAt }) => {
+            if (targetId !== loanRequestId) return;
+            setMessages(prev => prev.map(m =>
+                m.senderType === 'customer'
+                    ? { ...m, read: true, readAt: readAt || new Date(), delivered: true }
+                    : m
+            ));
+        };
+        socket.on('messages_seen', handleSeen);
+
+        return () => {
+            socket.emit('leave_room', { loanRequestId });
+            socket.off('authenticated', joinRoom);
+            socket.off('auth_error', handleAuthError);
+            socket.off('new_message', handleNewMessage);
+            socket.off('messages_delivered', handleDelivered);
+            socket.off('messages_seen', handleSeen);
+            if (!propSocket) {
+                socket.disconnect();
+            }
+        };
+    }, [loanRequestId, trackingToken, propSocket]);
 
     useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
@@ -283,10 +366,10 @@ const GuestChatWindow = ({ request, trackingToken }) => {
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-4 space-y-2 min-h-0">
                 {!connected && (
-                    <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-teal-400 animate-spin" /></div>
+                    <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-primary-bright animate-spin" /></div>
                 )}
                 {messages.length === 0 && connected && (
-                    <div className="text-center py-10 text-gray-500 text-sm">
+                    <div className="text-center py-10 text-gray-400 text-xs">
                         <p className="text-3xl mb-2">💬</p>
                         <p>Chat is open! Start the conversation.</p>
                     </div>
@@ -296,19 +379,24 @@ const GuestChatWindow = ({ request, trackingToken }) => {
                     const isSelf = msg.senderType === 'customer';
                     return (
                         <div key={msg._id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
-                            <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm ${isSelf ? 'bg-gradient-to-br from-teal-600 to-cyan-600 text-white rounded-br-sm' : 'bg-gray-800 text-gray-100 border border-gray-700 rounded-bl-sm'}`}>
-                                {!isSelf && <p className="text-teal-400 text-xs font-semibold mb-1">Lender</p>}
+                            <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-xs ${isSelf ? 'bg-primary text-white rounded-br-sm' : 'bg-surface-elevated text-gray-100 border border-white/[0.08] rounded-bl-sm'}`}>
+                                {!isSelf && <p className="text-primary-bright text-xs font-semibold mb-1">Lender</p>}
                                 {msg.text && <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
-                                {msg.fileUrl && (
-                                    msg.fileType === 'image'
-                                        ? <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer">
-                                            <img src={msg.fileUrl} alt="attachment" className="max-w-full rounded-lg max-h-40 object-cover mt-1" />
+                                {msg.fileUrl && (() => {
+                                    const safeUrl = safeAttachmentUrl(msg.fileUrl);
+                                    if (!safeUrl) return <span className="text-xs opacity-75 break-all">{msg.fileUrl}</span>;
+                                    return msg.fileType === 'image'
+                                        ? <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                                            <img src={safeUrl} alt="attachment" className="max-w-full rounded-lg max-h-40 object-cover mt-1" />
                                           </a>
-                                        : <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" className="underline text-xs opacity-80 flex items-center gap-1 mt-1">
+                                        : <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="underline text-xs opacity-80 flex items-center gap-1 mt-1">
                                             <Paperclip className="w-3 h-3" /> View attachment
-                                          </a>
-                                )}
-                                <p className="text-[10px] opacity-60 mt-1 text-right">{formatDistanceToNow(msg.createdAt)}</p>
+                                          </a>;
+                                })()}
+                                <div className={`flex items-center justify-end gap-1 text-[10px] mt-1 ${isSelf ? 'text-white/80' : 'text-gray-400'}`}>
+                                    <span>{formatDistanceToNow(msg.createdAt)}</span>
+                                    <MessageStatusTicks message={msg} isSelf={isSelf} />
+                                </div>
                             </div>
                         </div>
                     );
@@ -317,12 +405,12 @@ const GuestChatWindow = ({ request, trackingToken }) => {
             </div>
 
             {/* Input bar */}
-            <div className="border-t border-gray-700 p-3 flex gap-2 items-end">
+            <div className="border-t border-white/[0.08] p-3 flex gap-2 items-end">
                 {/* File upload */}
                 <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploading || !joined}
-                    className="flex-shrink-0 w-9 h-9 rounded-xl bg-gray-800 border border-gray-700 text-gray-400 hover:text-teal-400 hover:border-teal-500 transition-all disabled:opacity-40 flex items-center justify-center"
+                    className="flex-shrink-0 w-9 h-9 rounded-xl bg-surface-elevated border border-white/[0.08] text-gray-400 hover:text-primary-bright hover:border-primary transition-all disabled:opacity-40 flex items-center justify-center"
                     title="Attach file"
                 >
                     {uploading
@@ -344,12 +432,12 @@ const GuestChatWindow = ({ request, trackingToken }) => {
                     placeholder={joined ? 'Type a message…' : 'Connecting…'}
                     disabled={!joined}
                     rows={1}
-                    className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:border-teal-500 transition-colors disabled:opacity-50"
+                    className="flex-1 bg-black/40 border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 resize-none focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
                 />
                 <button
                     onClick={send}
                     disabled={!text.trim() || !joined}
-                    className="flex-shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-500 text-white flex items-center justify-center disabled:opacity-40 active:scale-95 transition-all"
+                    className="flex-shrink-0 w-9 h-9 rounded-xl bg-primary hover:bg-primary/90 text-white flex items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-sm"
                 >
                     <Send className="w-4 h-4" />
                 </button>

@@ -1,93 +1,72 @@
-import { motion } from 'framer-motion';
+import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Zap, ArrowUpRight, MessageSquare } from 'lucide-react';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
+/**
+ * FinalCTA Component — Compact, Restrained Editorial Panel
+ *
+ * Characteristics:
+ * - Solid deep navy editorial panel (#0F172A) on pale blue-gray surface (#EBF2FA)
+ * - Headline: "Keep every loan in order."
+ * - Single short supporting sentence on lending, repayments, and borrower records
+ * - Prominent "Get Started" button and quiet secondary "Sign in" link
+ * - Compact vertical padding, zero decorative icons, gradients, glows, or excessive corners
+ */
 export default function FinalCTA() {
+  const shouldReduceMotion = useReducedMotion();
+
+  const motionProps = shouldReduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 12 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: '-30px' },
+        transition: { duration: 0.4, ease: 'easeOut' },
+      };
+
   return (
-    <section id="contact" className="section" style={{ background: 'linear-gradient(180deg,#020617 0%,#071129 100%)', position: 'relative', overflow: 'hidden' }}>
-      <div className="blob blob-cyan" style={{ width: 500, height: 500, top: '50%', left: '50%', transform: 'translate(-50%,-50%)', opacity: 0.4 }} />
-
-      <div className="container" style={{ position: 'relative', zIndex: 1 }}>
-
-        {/* ── DESKTOP: unchanged centered layout ── */}
-        <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }}
-          className="hide-mobile"
-          style={{ textAlign: 'center', maxWidth: 680, margin: '0 auto' }}>
-          <div style={{ width: '3.5rem', height: '3.5rem', borderRadius: '1rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', boxShadow: '0 0 30px rgba(6,182,212,0.4)' }}>
-            <Zap size={22} color="#fff" fill="#fff" />
-          </div>
-          <h2 style={{ fontSize: 'clamp(1.75rem,5vw,3rem)', fontWeight: 800, color: '#f1f5f9', marginBottom: '1rem', letterSpacing: '-0.02em' }}>
-            Ready to Grow Your <span className="grad-text">Lending Business?</span>
-          </h2>
-          <p style={{ color: '#64748b', fontSize: '1rem', lineHeight: 1.7, marginBottom: '2.5rem' }}>
-            Join thousands of lenders who trust Money Lenders to manage their portfolio efficiently and professionally.
-          </p>
-          <div className="cta-buttons" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center' }}>
-            <Link to="/register" className="btn-glow" style={{ padding: '0.9rem 2.25rem', fontSize: '1rem' }}>Get Started →</Link>
-            <Link to="/login" className="btn-ghost" style={{ padding: '0.9rem 2.25rem', fontSize: '1rem' }}>Contact Sales</Link>
-          </div>
-        </motion.div>
-
-        {/* ── MOBILE: premium closing card ── */}
+    <section
+      id="product-outro"
+      className="relative w-full bg-[#EBF2FA] border-t border-[#DCE5EF] select-none py-10 sm:py-14 px-4 sm:px-6 lg:px-8"
+      style={{ backgroundColor: '#EBF2FA' }}
+    >
+      <div className="max-w-[1240px] mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.55 }}
-          className="show-mobile"
-          style={{
-            background: 'linear-gradient(135deg,rgba(6,182,212,0.09),rgba(16,185,129,0.05))',
-            border: '1px solid rgba(34,211,238,0.2)',
-            borderRadius: '1.5rem',
-            padding: '2rem 1.25rem',
-            textAlign: 'center',
-            position: 'relative',
-            overflow: 'hidden',
-          }}
+          {...motionProps}
+          className="bg-[#0F172A] rounded-xl sm:rounded-2xl border border-slate-800/80 p-7 sm:p-9 lg:p-11 text-white shadow-xs"
         >
-          {/* Glow top */}
-          <div style={{ position: 'absolute', top: -80, left: '50%', transform: 'translateX(-50%)', width: 280, height: 160, borderRadius: '50%', background: 'rgba(6,182,212,0.08)', pointerEvents: 'none' }} />
-
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            {/* Icon */}
-            <div style={{ width: '3.75rem', height: '3.75rem', borderRadius: '1.125rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 0 32px rgba(6,182,212,0.45), inset 0 1px 0 rgba(255,255,255,0.15)' }}>
-              <Zap size={26} color="#fff" fill="#fff" />
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 lg:gap-10">
+            {/* Left Column: Headline & Single Supporting Sentence */}
+            <div className="max-w-xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-[32px] font-bold tracking-tight text-white leading-tight">
+                Make lending easier to manage.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-300 mt-2 sm:mt-2.5 leading-relaxed font-normal">
+                Keep customer records, loans, repayments, and conversations organized in one place.
+              </p>
             </div>
 
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#f1f5f9', marginBottom: '0.75rem', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-              Ready to Grow Your{' '}
-              <span className="grad-text">Lending Business?</span>
-            </h2>
-
-            <p style={{ fontSize: '0.875rem', color: '#64748b', lineHeight: 1.75, marginBottom: '1.75rem' }}>
-              Join lenders who use Money Lenders to manage customers, loans and collections professionally.
-            </p>
-
-            {/* Social proof strip */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginBottom: '1.75rem' }}>
-              {[
-                { val: '100%', label: 'Uptime' },
-                { val: '∞', label: 'Records' },
-                { val: '24/7', label: 'Access' },
-              ].map(s => (
-                <div key={s.label} style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#22d3ee' }}>{s.val}</div>
-                  <div style={{ fontSize: '0.65rem', color: '#475569', marginTop: '0.1rem' }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* CTAs */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-              <Link to="/register" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', color: '#fff', fontWeight: 700, fontSize: '0.95rem', borderRadius: '0.875rem', padding: '0.875rem', textDecoration: 'none', boxShadow: '0 0 28px rgba(6,182,212,0.4)' }}>
-                Get Started <ArrowUpRight size={16} />
+            {/* Right Column: Prominent Get Started + Quiet Sign in Link */}
+            <div className="flex items-center gap-5 sm:gap-6 shrink-0 pt-1 md:pt-0">
+              <Link
+                to="/register"
+                onClick={triggerDashboardEntryReveal}
+                className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-600 text-white font-semibold text-sm transition-colors shadow-2xs no-underline"
+              >
+                Get Started
               </Link>
-              <Link to="/login" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#e2e8f0', fontWeight: 600, fontSize: '0.95rem', borderRadius: '0.875rem', padding: '0.875rem', textDecoration: 'none' }}>
-                <MessageSquare size={15} /> Contact Us
+              <Link
+                to="/login"
+                className="text-sm font-medium text-slate-300 hover:text-white transition-colors no-underline"
+              >
+                Sign in
               </Link>
             </div>
           </div>
         </motion.div>
-
       </div>
     </section>
   );
 }
+

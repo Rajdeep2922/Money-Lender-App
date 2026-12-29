@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Lender = require('../models/Lender');
 const Customer = require('../models/Customer');
@@ -12,25 +13,21 @@ const { generateToken, generateCustomerToken } = require('../middleware/auth');
  * Customers cannot self-register - their credentials are created by lenders.
  */
 const register = async (req, res, next) => {
+    const session = await mongoose.startSession();
     try {
         const { username, email, password, businessName, ownerName, phone } = req.body;
 
-        // Check if user already exists
-        const existingUser = await User.findOne({
-            $or: [{ email }, { username }]
-        });
-
-        if (existingUser) {
+        if (!email || !password) {
             return res.status(400).json({
                 success: false,
-                message: existingUser.email === email
-                    ? 'Email already registered'
-                    : 'Username already taken',
+                message: 'Email and password are required',
             });
         }
 
-        // Also check if email exists as a customer (prevent conflicts)
-        const existingCustomer = await Customer.findOne({ email, isDeleted: false });
+        const normalizedEmail = email.toLowerCase().trim();
+
+        // Cross-collection check: prevent customer email from registering as lender
+        const existingCustomer = await Customer.findOne({ email: normalizedEmail, isDeleted: false });
         if (existingCustomer) {
             return res.status(400).json({
                 success: false,
@@ -38,39 +35,48 @@ const register = async (req, res, next) => {
             });
         }
 
-        // Create lender profile
-        const lender = await Lender.create({
-            businessName: businessName || `${username}'s Business`,
-            ownerName: ownerName || username,
-            email,
-            phone: phone || '+91-0000000000',
-            address: {
-                street: '',
-                city: '',
-                state: '',
-                country: 'India',
-            },
-        });
+        let finalUsername = (username || '').trim();
+        if (!finalUsername) {
+            const baseHandle = normalizedEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || 'lender';
+            finalUsername = baseHandle.length < 3 ? `${baseHandle}_usr` : baseHandle;
+        }
 
-        // Create user with lender reference
-        const user = await User.create({
-            username,
-            email,
-            password,
-            lenderId: lender._id,
+        let createdUser;
+        await session.withTransaction(async () => {
+            const [lender] = await Lender.create([{
+                businessName: businessName || `${finalUsername}'s Business`,
+                ownerName: ownerName || finalUsername,
+                email: normalizedEmail,
+                phone: phone || '+91-0000000000',
+                address: {
+                    street: '',
+                    city: '',
+                    state: '',
+                    country: 'India',
+                },
+            }], { session });
+
+            const [user] = await User.create([{
+                username: finalUsername,
+                email: normalizedEmail,
+                password,
+                lenderId: lender._id,
+            }], { session });
+
+            createdUser = user;
         });
 
         // Generate token
-        const token = generateToken(user._id);
+        const token = generateToken(createdUser._id, createdUser.tokenVersion);
 
         res.status(201).json({
             success: true,
             message: 'Registration successful',
             data: {
                 user: {
-                    id: user._id,
-                    username: user.username,
-                    email: user.email,
+                    id: createdUser._id,
+                    username: createdUser.username,
+                    email: createdUser.email,
                     role: 'lender',
                 },
                 token,
@@ -78,7 +84,16 @@ const register = async (req, res, next) => {
             },
         });
     } catch (error) {
+        if (error?.code === 11000) {
+            const key = Object.keys(error.keyPattern || error.keyValue || {})[0];
+            if (key === 'username') {
+                return res.status(409).json({ success: false, message: 'Username already taken' });
+            }
+            return res.status(400).json({ success: false, message: 'Email already registered' });
+        }
         next(error);
+    } finally {
+        await session.endSession();
     }
 };
 
@@ -94,18 +109,31 @@ const register = async (req, res, next) => {
  */
 const login = async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const { email, username, identifier, password } = req.body;
+        const loginIdentifier = (identifier || email || username || '').trim();
 
         // Validate input
-        if (!email || !password) {
+        if (!loginIdentifier || !password) {
             return res.status(400).json({
                 success: false,
-                message: 'Please provide email and password',
+                message: 'Please provide email or username and password',
             });
         }
 
-        // STEP 1: Try to find as Lender (User table)
-        const user = await User.findOne({ email }).select('+password').populate('lenderId');
+        // STEP 1: Try to find as Lender (User table) by email or username
+        const isEmail = loginIdentifier.includes('@');
+        let user;
+        if (isEmail) {
+            user = await User.findOne({ email: loginIdentifier.toLowerCase() }).select('+password').populate('lenderId');
+        } else {
+            const escapedIdentifier = loginIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            user = await User.findOne({
+                $or: [
+                    { username: { $regex: new RegExp(`^${escapedIdentifier}$`, 'i') } },
+                    { email: loginIdentifier.toLowerCase() },
+                ]
+            }).select('+password').populate('lenderId');
+        }
 
         if (user) {
             // Check if account is active
@@ -131,7 +159,7 @@ const login = async (req, res, next) => {
             await user.save({ validateBeforeSave: false });
 
             // Generate lender token
-            const token = generateToken(user._id);
+            const token = generateToken(user._id, user.tokenVersion);
 
             return res.json({
                 success: true,
@@ -152,7 +180,13 @@ const login = async (req, res, next) => {
         }
 
         // STEP 2: Try to find as Customer
-        const customer = await Customer.findOne({ email, isDeleted: false }).select('+password');
+        const customer = await Customer.findOne({
+            $or: [
+                { email: loginIdentifier.toLowerCase() },
+                { phone: loginIdentifier }
+            ],
+            isDeleted: false
+        }).select('+password');
 
         if (customer) {
             // Check if customer has portal access enabled
@@ -186,7 +220,7 @@ const login = async (req, res, next) => {
             await customer.save({ validateBeforeSave: false });
 
             // Generate customer token
-            const token = generateCustomerToken(customer._id);
+            const token = generateCustomerToken(customer._id, customer.tokenVersion);
 
             return res.json({
                 success: true,
@@ -252,8 +286,10 @@ const getMe = async (req, res, next) => {
  */
 const logout = async (req, res, next) => {
     try {
-        // JWT is stateless, so we just send success
-        // Client should remove the token
+        // Increment tokenVersion to revoke existing JWTs for this user
+        if (req.user?._id) {
+            await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
+        }
         res.json({
             success: true,
             message: 'Logged out successfully',

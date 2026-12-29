@@ -41,15 +41,20 @@ api.interceptors.response.use(
         const message = error.response?.data?.message || error.message || 'An error occurred';
         console.error('API Error:', message);
 
-        // Handle 401 Unauthorized - clear auth and redirect to login
+        // Handle 401 Unauthorized - clear auth and redirect to appropriate login
         if (error.response?.status === 401) {
             localStorage.removeItem('auth-storage');
-            // Public pages that should NOT be redirected to /login
-            const publicPaths = ['/', '/landing', '/login', '/register', '/calculator', '/customer-login'];
+            // Public pages that should NOT be redirected
+            const publicPaths = ['/', '/landing', '/login', '/register', '/calculator', '/customer-login', '/preview-dashboard'];
             const isPublicPage = publicPaths.some(p => window.location.pathname === p)
-                || window.location.pathname.startsWith('/landing');
+                || window.location.pathname.startsWith('/landing')
+                || window.location.pathname.startsWith('/preview-dashboard')
+                || window.location.pathname.startsWith('/legal')
+                || window.location.pathname.startsWith('/privacy-policy')
+                || window.location.pathname.startsWith('/about');
             if (!isPublicPage) {
-                window.location.href = '/login';
+                const isCustomerRoute = window.location.pathname.startsWith('/portal');
+                window.location.href = isCustomerRoute ? '/customer-login' : '/login';
             }
         }
 
@@ -77,13 +82,26 @@ export const loanAPI = {
     updateStatus: (id, status) => api.patch(`/loans/${id}/status`, { status }),
     cancel: (id) => api.post(`/loans/${id}/cancel`),
     foreclose: (id, data) => api.post(`/loans/${id}/foreclose`, data),
+    complete: (id) => api.post(`/loans/${id}/complete`),
     getAmortization: (id) => api.get(`/loans/${id}/amortization`),
     getBalance: (id) => api.get(`/loans/${id}/balance`),
     downloadAgreement: (id) => api.get(`/loans/${id}/agreement`, { responseType: 'blob' }),
+    previewCustomAgreement: (id, data) => api.post(`/loans/${id}/agreement/customized/preview`, data),
+    approveCustomAgreement: (id, data) => api.post(`/loans/${id}/agreement/customized/approve`, data),
     downloadStatement: (id) => api.get(`/loans/${id}/statement`, { responseType: 'blob' }),
     downloadNOC: (id) => api.get(`/loans/${id}/noc`, { responseType: 'blob' }),
     downloadSettlementCertificate: (id) => api.get(`/loans/${id}/settlement-certificate`, { responseType: 'blob' }),
     delete: (id) => api.delete(`/loans/${id}`),
+};
+
+// Collateral Agreement API
+export const collateralAgreementAPI = {
+    list: (params = {}) => api.get('/collateral-agreements', { params }),
+    get: (id) => api.get(`/collateral-agreements/${id}`),
+    create: (data) => api.post('/collateral-agreements', data),
+    update: (id, data) => api.put(`/collateral-agreements/${id}`, data),
+    getPdf: (id, inline = false) =>
+        api.get(`/collateral-agreements/${id}/pdf${inline ? '?inline=1' : ''}`, { responseType: 'blob' }),
 };
 
 
@@ -99,7 +117,10 @@ export const invoiceAPI = {
 export const paymentAPI = {
     list: (params = {}) => api.get('/payments', { params }),
     get: (id) => api.get(`/payments/${id}`),
-    record: (data) => api.post('/payments', data),
+    record: (data) => {
+        const key = data?.idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+        return api.post('/payments', data, { headers: { 'Idempotency-Key': key } });
+    },
     update: (id, data) => api.put(`/payments/${id}`, data),
     delete: (id) => api.delete(`/payments/${id}`),
     getForLoan: (loanId) => api.get(`/payments/loan/${loanId}`),
@@ -111,6 +132,16 @@ export const paymentAPI = {
 export const lenderAPI = {
     get: () => api.get('/lender'),
     update: (data) => api.put('/lender', data),
+    getLoanPolicy: () => api.get('/lender/loan-policy'),
+    updateLoanPolicy: (data) => api.put('/lender/loan-policy', data),
+};
+
+// Legal Policy API
+export const legalAPI = {
+    getAllPolicies: () => api.get('/legal/policies'),
+    getActivePolicy: (type) => api.get(`/legal/policies/${type}`),
+    getPolicyHistory: (type) => api.get(`/legal/policies/${type}/history`),
+    publishPolicy: (type, content) => api.put(`/legal/policies/${type}`, { content }),
 };
 
 // stats API
@@ -163,12 +194,20 @@ export const loanRequestAPI = {
     list: (params = {}) => api.get('/loan-request', { params }),
     getById: (id) => api.get(`/loan-request/${id}`),
     respond: (id, status) => api.post(`/loan-request/${id}/respond`, { status }),
+    markSeen: (requestIds) => api.post('/loan-request/mark-seen', { requestIds }),
+};
+
+// ── NEW: Notifications ───────────────────────────────────────────────────
+export const notificationAPI = {
+    getUnreadSummary: () => api.get('/notifications/unread-summary'),
 };
 
 // ── NEW: Chat ─────────────────────────────────────────────────────────────
 export const chatAPI = {
     getMessages: (loanRequestId, params = {}) =>
         api.get(`/chat/${loanRequestId}/messages`, { params }),
+    markAsRead: (loanRequestId) =>
+        api.post(`/chat/${loanRequestId}/mark-read`),
     upload: (loanRequestId, formData) =>
         api.post(`/upload?loanRequestId=${loanRequestId}`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' },

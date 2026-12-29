@@ -17,17 +17,18 @@ const LoanList = lazy(() => import('./pages/Loans/LoanList'));
 const LoanDetails = lazy(() => import('./pages/Loans/LoanDetails'));
 const CreateLoan = lazy(() => import('./pages/Loans/CreateLoan'));
 const EditLoan = lazy(() => import('./pages/Loans/EditLoan'));
+const CollateralAgreementGenerator = lazy(() => import('./pages/Loans/CollateralAgreementGenerator'));
 const PaymentList = lazy(() => import('./pages/Payments/PaymentList'));
 const RecordPayment = lazy(() => import('./pages/Payments/RecordPayment'));
-const Login = lazy(() => import('./pages/Auth/Login'));
-const Register = lazy(() => import('./pages/Auth/Register'));
+const AuthPage = lazy(() => import('./pages/Auth/AuthPage'));
 const SignOut = lazy(() => import('./pages/Auth/SignOut'));
 const Settings = lazy(() => import('./pages/Settings'));
 const InvoiceList = lazy(() => import('./pages/Invoices/InvoiceList'));
 // Public pages (no auth required)
 const LoanCalculator = lazy(() => import('./pages/Public/LoanCalculator'));
-const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
+import LandingPage from './pages/Landing/LandingPage';
 const PrivacyPolicy = lazy(() => import('./pages/Legal/PrivacyPolicy'));
+const PublicLegalCenter = lazy(() => import('./pages/Legal/PublicLegalCenter'));
 const AboutUs = lazy(() => import('./pages/Landing/AboutUs'));
 // Customer Portal pages
 const CustomerPortalLayout = lazy(() => import('./components/layouts/CustomerPortalLayout'));
@@ -41,6 +42,7 @@ const CustomerChatRoom = lazy(() => import('./pages/CustomerPortal/ChatRoom'));
 const IncomingRequests = lazy(() => import('./pages/LoanRequests/IncomingRequests'));
 const LenderChatRoom = lazy(() => import('./pages/LoanRequests/LenderChatRoom'));
 const CustomerLogin = lazy(() => import('./pages/Auth/CustomerLogin'));
+const LegalPolicyEditor = lazy(() => import('./pages/Settings/LegalPolicyEditor'));
 // ─────────────────────────────────────────────────────────────────────────
 
 
@@ -90,11 +92,23 @@ const PublicRoute = ({ children }) => {
 
 import { HelmetProvider } from 'react-helmet-async';
 import { SocketProvider } from './contexts/SocketContext';
+import useTheme from './hooks/useTheme';
 
 // Root route: authenticated → dashboard, guest → landing page
 const RootRoute = () => {
   const { isAuthenticated, role, _hasHydrated } = useAuthStore();
-  if (!_hasHydrated) return <PageLoader />;
+  if (!_hasHydrated) {
+    try {
+      const raw = localStorage.getItem('auth-storage');
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed?.state?.isAuthenticated) {
+        return <PageLoader />;
+      }
+    } catch {
+      // Fall through to landing page on storage parse error
+    }
+    return <LandingPage />;
+  }
   if (isAuthenticated) {
     const redirectTo = role === 'customer' ? '/portal' : '/dashboard';
     return <Navigate to={redirectTo} replace />;
@@ -103,12 +117,41 @@ const RootRoute = () => {
 };
 
 function App() {
+  useTheme();
 
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <SocketProvider>
-          <Toaster position="top-right" />
+          <Toaster
+            position="top-right"
+            gutter={8}
+            toastOptions={{
+              duration: 3500,
+              style: {
+                borderRadius: '16px',
+                background: 'var(--color-surface, #ffffff)',
+                color: 'var(--color-text, #191c1f)',
+                border: '1px solid var(--color-border, #e2e2e7)',
+                boxShadow: '0 8px 30px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04)',
+                padding: '12px 18px',
+                fontSize: '13.5px',
+                fontWeight: '500',
+              },
+              success: {
+                iconTheme: {
+                  primary: '#00a87e',
+                  secondary: '#ffffff',
+                },
+              },
+              error: {
+                iconTheme: {
+                  primary: '#e23b4a',
+                  secondary: '#ffffff',
+                },
+              },
+            }}
+          />
           <GlobalErrorBoundary>
             <BrowserRouter>
               <ScrollToTop />
@@ -118,13 +161,14 @@ function App() {
                   <Route path="/landing" element={<LandingPage />} />
                   {/* Legal Pages */}
                   <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                  <Route path="/legal" element={<PublicLegalCenter />} />
                   <Route path="/about" element={<AboutUs />} />
                   {/* Root: redirect authenticated users to dashboard, else landing */}
                   <Route path="/" element={<RootRoute />} />
 
 
-                  <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-                  <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+                  <Route path="/login" element={<PublicRoute><AuthPage /></PublicRoute>} />
+                  <Route path="/register" element={<PublicRoute><AuthPage /></PublicRoute>} />
                   <Route path="/customer-login" element={<PublicRoute><CustomerLogin /></PublicRoute>} />
                   <Route path="/signout" element={<SignOut />} />
 
@@ -146,7 +190,10 @@ function App() {
                     <Route path="/loans" element={<LoanList />} />
                     <Route path="/loans/new" element={<CreateLoan />} />
                     <Route path="/loans/:id/edit" element={<EditLoan />} />
+                    <Route path="/loans/:id/collateral-agreement" element={<CollateralAgreementGenerator />} />
                     <Route path="/loans/:id" element={<LoanDetails />} />
+                    <Route path="/collateral-agreements/new" element={<CollateralAgreementGenerator />} />
+                    <Route path="/collateral-agreements/:id" element={<CollateralAgreementGenerator />} />
 
                     {/* Payments */}
                     <Route path="/payments" element={<PaymentList />} />
@@ -157,6 +204,7 @@ function App() {
 
                     {/* Settings */}
                     <Route path="/settings" element={<Settings />} />
+                    <Route path="/settings/legal/:type" element={<LegalPolicyEditor />} />
 
                     {/* ── NEW: Lender — Loan Requests & Chat */}
                     <Route path="/loan-requests" element={<IncomingRequests />} />

@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { FiDollarSign, FiPercent, FiCalendar, FiInfo, FiPieChart, FiArrowLeft, FiHome } from 'react-icons/fi';
+import { Link, useSearchParams } from 'react-router-dom';
+import { FiArrowLeft, FiInfo, FiShare2 } from 'react-icons/fi';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
+import useTheme from '../../hooks/useTheme';
 // Import from shared calculation module - SINGLE SOURCE OF TRUTH
 import { calculateMonthlyEMI, calculateCompoundEMI } from '../../../../shared/loanCalculations.js';
 
@@ -18,10 +19,24 @@ const formatCurrency = (amount) => {
 };
 
 const LoanCalculator = () => {
-    const [principal, setPrincipal] = useState(100000);
-    const [monthlyInterestRate, setMonthlyInterestRate] = useState(2);
-    const [loanDurationMonths, setLoanDurationMonths] = useState(12);
-    const [interestType, setInterestType] = useState('simple');
+    useTheme();
+    const [searchParams] = useSearchParams();
+
+    const [principal, setPrincipal] = useState(() => {
+        const p = Number(searchParams.get('p'));
+        return p > 0 ? p : 100000;
+    });
+    const [monthlyInterestRate, setMonthlyInterestRate] = useState(() => {
+        const r = searchParams.get('r');
+        return r !== null && !isNaN(Number(r)) ? Number(r) : 2;
+    });
+    const [loanDurationMonths, setLoanDurationMonths] = useState(() => {
+        const d = Number(searchParams.get('d'));
+        return d > 0 ? d : 12;
+    });
+    const [interestType, setInterestType] = useState(() => {
+        return searchParams.get('t') === 'compound' ? 'compound' : 'simple';
+    });
 
     // Calculate using the SAME functions as loan creation
     const calculations = useMemo(() => {
@@ -35,96 +50,111 @@ const LoanCalculator = () => {
             : calculateMonthlyEMI(principal, rate, loanDurationMonths);
 
         const totalPayable = emi * loanDurationMonths;
-        const totalInterest = totalPayable - principal;
+        const totalInterest = Math.max(0, totalPayable - principal);
 
         return {
             emi,
             totalPayable,
             totalInterest,
-            interestPercentage: (totalInterest / principal) * 100,
+            interestPercentage: principal > 0 ? (totalInterest / principal) * 100 : 0,
         };
     }, [principal, monthlyInterestRate, loanDurationMonths, interestType]);
 
     const handleShare = () => {
         const params = new URLSearchParams({
-            p: principal,
-            r: monthlyInterestRate,
-            d: loanDurationMonths,
+            p: String(principal),
+            r: String(monthlyInterestRate),
+            d: String(loanDurationMonths),
             t: interestType,
         });
         const url = `${window.location.origin}/calculator?${params.toString()}`;
         navigator.clipboard.writeText(url);
-        toast.success('Link copied to clipboard!');
+        toast.success('Calculation link copied to clipboard');
     };
 
     return (
         <>
             <Helmet>
-                <title>Loan Calculator | Estimate Your EMI</title>
-                <meta name="description" content="Calculate your loan EMI, total interest, and payment schedule. Free loan calculator with support for simple and compound interest." />
+                <title>Loan Calculator | Estimate Your Repayment</title>
+                <meta
+                    name="description"
+                    content="Calculate your monthly EMI, total interest, and complete repayment schedule with standardized simple and compound financial formulas."
+                />
             </Helmet>
 
-            {/* Top Navigation Bar */}
-            <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
-                <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-                    <Link
-                        to="/"
-                        className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
-                    >
-                        <FiArrowLeft className="w-4 h-4" />
-                        Back to Home
-                    </Link>
-                    <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
-                        <FiPieChart className="w-5 h-5" />
-                        <span className="font-semibold text-sm">Loan Calculator</span>
-                    </div>
-                </div>
-            </div>
-
-            <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 py-8 px-4">
-                <div className="max-w-4xl mx-auto">
-                    {/* Header */}
-                    <motion.div
-                        initial={{ opacity: 0, y: -20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-center mb-8"
-                    >
-                        <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-teal-500 to-teal-600 rounded-2xl shadow-lg mb-4">
-                            <FiPieChart className="w-8 h-8 text-white" />
+            <div className="min-h-screen bg-gray-50 dark:bg-black text-gray-900 dark:text-gray-100 transition-colors duration-200 py-8 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-5xl mx-auto">
+                    {/* Header with Back Navigation and Theme Toggle */}
+                    <div className="mb-8">
+                        <div className="flex items-center justify-between mb-4">
+                            <Link
+                                to="/"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors group"
+                            >
+                                <FiArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+                                <span>Back to Home</span>
+                            </Link>
                         </div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                            Loan Calculator
-                        </h1>
-                        <p className="text-gray-600 dark:text-gray-400">
-                            Estimate your monthly EMI and total payment
-                        </p>
-                    </motion.div>
 
-                    <div className="grid md:grid-cols-2 gap-6">
-                        {/* Input Section */}
+                        <div className="flex flex-col gap-1">
+                            <span className="text-[11px] font-semibold tracking-wider text-primary uppercase">
+                                Financial Tools
+                            </span>
+                            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">
+                                Loan Calculator
+                            </h1>
+                            <p className="text-sm text-gray-600 dark:text-gray-400 max-w-xl">
+                                Estimate repayments and understand the total cost of a loan.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* 2-Column Responsive Workspace */}
+                    <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                        {/* 1. Input Workspace */}
                         <motion.div
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.1 }}
-                            className="card p-6 space-y-6"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="lg:col-span-7 bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-6 sm:p-7 shadow-[0_1px_3px_rgba(0,0,0,0.02)] space-y-6"
                         >
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                                <FiDollarSign className="text-teal-500" />
-                                Loan Parameters
-                            </h2>
+                            <div>
+                                <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                                    Loan Details
+                                </h2>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                    Adjust amount, duration, and interest parameters to simulate terms.
+                                </p>
+                            </div>
 
-                            {/* Principal */}
-                            <div className="form-group">
-                                <label className="label">Loan Amount (₹)</label>
-                                <input
-                                    type="number"
-                                    value={principal}
-                                    onChange={(e) => setPrincipal(Number(e.target.value))}
-                                    min="1000"
-                                    step="1000"
-                                    className="input"
-                                    placeholder="100000"
-                                />
+                            {/* Loan Amount */}
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <label
+                                        htmlFor="principal-input"
+                                        className="text-xs font-medium text-gray-700 dark:text-gray-300"
+                                    >
+                                        Loan amount
+                                    </label>
+                                    <span className="text-xs font-mono font-medium text-gray-700 dark:text-gray-300">
+                                        {formatCurrency(principal || 0)}
+                                    </span>
+                                </div>
+                                <div className="relative">
+                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-400 select-none">
+                                        ₹
+                                    </span>
+                                    <input
+                                        id="principal-input"
+                                        type="number"
+                                        value={principal}
+                                        onChange={(e) => setPrincipal(Math.max(0, Number(e.target.value)))}
+                                        min="1000"
+                                        step="1000"
+                                        className="w-full pl-8 pr-4 py-2.5 text-sm font-semibold rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.10] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all tabular-nums"
+                                        placeholder="100000"
+                                    />
+                                </div>
                                 <input
                                     type="range"
                                     value={principal}
@@ -132,27 +162,45 @@ const LoanCalculator = () => {
                                     min="10000"
                                     max="10000000"
                                     step="10000"
-                                    className="w-full mt-2 accent-teal-500"
+                                    aria-label="Loan Amount Slider"
+                                    className="w-full h-1.5 bg-gray-200 dark:bg-white/[0.12] rounded-lg appearance-none cursor-pointer accent-primary"
                                 />
-                                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                                <div className="flex justify-between text-[11px] font-mono text-gray-500 dark:text-gray-400">
                                     <span>₹10K</span>
+                                    <span>₹50L</span>
                                     <span>₹1Cr</span>
                                 </div>
                             </div>
 
-                            {/* Interest Rate */}
-                            <div className="form-group">
-                                <label className="label">Monthly Interest Rate (%)</label>
-                                <input
-                                    type="number"
-                                    value={monthlyInterestRate}
-                                    onChange={(e) => setMonthlyInterestRate(Number(e.target.value))}
-                                    min="0"
-                                    max="50"
-                                    step="0.1"
-                                    className="input"
-                                    placeholder="2"
-                                />
+                            {/* Monthly Interest Rate */}
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <label
+                                        htmlFor="rate-input"
+                                        className="text-xs font-medium text-gray-700 dark:text-gray-300"
+                                    >
+                                        Monthly interest rate
+                                    </label>
+                                    <span className="text-xs font-mono font-medium text-gray-700 dark:text-gray-300">
+                                        {monthlyInterestRate}% / month
+                                    </span>
+                                </div>
+                                <div className="relative">
+                                    <input
+                                        id="rate-input"
+                                        type="number"
+                                        value={monthlyInterestRate}
+                                        onChange={(e) => setMonthlyInterestRate(Math.max(0, Number(e.target.value)))}
+                                        min="0"
+                                        max="50"
+                                        step="0.1"
+                                        className="w-full pl-3.5 pr-20 py-2.5 text-sm font-semibold rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.10] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all tabular-nums"
+                                        placeholder="2"
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400 pointer-events-none">
+                                        % / month
+                                    </span>
+                                </div>
                                 <input
                                     type="range"
                                     value={monthlyInterestRate}
@@ -160,165 +208,258 @@ const LoanCalculator = () => {
                                     min="0"
                                     max="10"
                                     step="0.1"
-                                    className="w-full mt-2 accent-teal-500"
+                                    aria-label="Monthly Interest Rate Slider"
+                                    className="w-full h-1.5 bg-gray-200 dark:bg-white/[0.12] rounded-lg appearance-none cursor-pointer accent-primary"
                                 />
-                                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                                <div className="flex justify-between text-[11px] font-mono text-gray-500 dark:text-gray-400">
                                     <span>0%</span>
+                                    <span>5%</span>
                                     <span>10%</span>
                                 </div>
                             </div>
 
-                            {/* Duration */}
-                            <div className="form-group">
-                                <label className="label">Loan Duration (Months)</label>
-                                <input
-                                    type="number"
-                                    value={loanDurationMonths}
-                                    onChange={(e) => setLoanDurationMonths(Number(e.target.value))}
-                                    min="1"
-                                    max="360"
-                                    className="input"
-                                    placeholder="12"
-                                />
+                            {/* Loan Duration */}
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <label
+                                        htmlFor="duration-input"
+                                        className="text-xs font-medium text-gray-700 dark:text-gray-300"
+                                    >
+                                        Loan duration
+                                    </label>
+                                    <span className="text-xs font-mono font-medium text-gray-700 dark:text-gray-300">
+                                        {loanDurationMonths} {loanDurationMonths === 1 ? 'month' : 'months'}
+                                    </span>
+                                </div>
+                                <div className="relative">
+                                    <input
+                                        id="duration-input"
+                                        type="number"
+                                        value={loanDurationMonths}
+                                        onChange={(e) => setLoanDurationMonths(Math.max(1, Number(e.target.value)))}
+                                        min="1"
+                                        max="360"
+                                        className="w-full pl-3.5 pr-20 py-2.5 text-sm font-semibold rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.10] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all tabular-nums"
+                                        placeholder="12"
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400 pointer-events-none">
+                                        months
+                                    </span>
+                                </div>
                                 <input
                                     type="range"
                                     value={loanDurationMonths}
                                     onChange={(e) => setLoanDurationMonths(Number(e.target.value))}
                                     min="1"
                                     max="60"
-                                    className="w-full mt-2 accent-teal-500"
+                                    step="1"
+                                    aria-label="Loan Duration Slider"
+                                    className="w-full h-1.5 bg-gray-200 dark:bg-white/[0.12] rounded-lg appearance-none cursor-pointer accent-primary"
                                 />
-                                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                                <div className="flex justify-between text-[11px] font-mono text-gray-500 dark:text-gray-400">
                                     <span>1 month</span>
+                                    <span>36 months</span>
                                     <span>60 months</span>
                                 </div>
                             </div>
 
-                            {/* Interest Type */}
-                            <div className="form-group">
-                                <label className="label">Interest Type</label>
-                                <div className="flex gap-4 mt-2">
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            name="interestType"
-                                            value="simple"
-                                            checked={interestType === 'simple'}
-                                            onChange={(e) => setInterestType(e.target.value)}
-                                            className="w-4 h-4 text-teal-600"
-                                        />
-                                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Simple (Flat Rate)
-                                        </span>
-                                    </label>
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            name="interestType"
-                                            value="compound"
-                                            checked={interestType === 'compound'}
-                                            onChange={(e) => setInterestType(e.target.value)}
-                                            className="w-4 h-4 text-teal-600"
-                                        />
-                                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Compound (Reducing)
-                                        </span>
-                                    </label>
+                            {/* Interest Type Segmented Control */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                                    Interest type
+                                </label>
+                                <div
+                                    className="grid grid-cols-2 gap-2 p-1 bg-gray-100 dark:bg-white/[0.04] rounded-xl border border-black/[0.06] dark:border-white/[0.08]"
+                                    role="radiogroup"
+                                    aria-label="Interest calculation method"
+                                >
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={interestType === 'simple'}
+                                        onClick={() => setInterestType('simple')}
+                                        className={`py-2.5 px-3.5 rounded-lg text-left transition-all ${
+                                            interestType === 'simple'
+                                                ? 'bg-primary text-white shadow-xs'
+                                                : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                                        }`}
+                                    >
+                                        <p className="text-xs font-semibold leading-none">Simple</p>
+                                        <p
+                                            className={`text-[11px] mt-1 ${
+                                                interestType === 'simple'
+                                                    ? 'text-white/80'
+                                                    : 'text-gray-500 dark:text-gray-400'
+                                            }`}
+                                        >
+                                            Flat rate
+                                        </p>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={interestType === 'compound'}
+                                        onClick={() => setInterestType('compound')}
+                                        className={`py-2.5 px-3.5 rounded-lg text-left transition-all ${
+                                            interestType === 'compound'
+                                                ? 'bg-primary text-white shadow-xs'
+                                                : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                                        }`}
+                                    >
+                                        <p className="text-xs font-semibold leading-none">Compound</p>
+                                        <p
+                                            className={`text-[11px] mt-1 ${
+                                                interestType === 'compound'
+                                                    ? 'text-white/80'
+                                                    : 'text-gray-500 dark:text-gray-400'
+                                            }`}
+                                        >
+                                            Reducing balance
+                                        </p>
+                                    </button>
                                 </div>
                             </div>
                         </motion.div>
 
-                        {/* Results Section */}
+                        {/* 2. Results & Financial Summary */}
                         <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.2 }}
-                            className="space-y-6"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.2, delay: 0.05 }}
+                            className="lg:col-span-5 space-y-4"
                         >
-                            {/* EMI Result */}
-                            {calculations && (
-                                <div className="card p-6 bg-gradient-to-br from-teal-500 to-teal-600 text-white">
-                                    <p className="text-teal-100 text-sm mb-1">Monthly EMI</p>
-                                    <p className="text-4xl font-bold mb-4">
-                                        {formatCurrency(calculations.emi)}
-                                    </p>
+                            {calculations ? (
+                                <div className="bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-6 sm:p-7 shadow-[0_1px_3px_rgba(0,0,0,0.02)] space-y-6">
+                                    {/* Primary EMI */}
+                                    <div>
+                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                            Monthly EMI
+                                        </p>
+                                        <p className="text-4xl sm:text-5xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white mt-1.5">
+                                            {formatCurrency(calculations.emi)}
+                                        </p>
+                                    </div>
 
-                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-teal-400/30">
+                                    {/* Divider */}
+                                    <div className="border-t border-black/[0.06] dark:border-white/[0.08]" />
+
+                                    {/* Supporting Financial Metrics */}
+                                    <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <p className="text-teal-100 text-sm">Total Interest</p>
-                                            <p className="text-xl font-semibold">
-                                                {formatCurrency(calculations.totalInterest)}
+                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                                Total payable
                                             </p>
-                                        </div>
-                                        <div>
-                                            <p className="text-teal-100 text-sm">Total Payable</p>
-                                            <p className="text-xl font-semibold">
+                                            <p className="text-xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
                                                 {formatCurrency(calculations.totalPayable)}
                                             </p>
                                         </div>
+                                        <div>
+                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                                Total interest
+                                            </p>
+                                            <p className="text-xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
+                                                {formatCurrency(calculations.totalInterest)}
+                                            </p>
+                                        </div>
                                     </div>
-                                </div>
-                            )}
 
-                            {/* Breakdown */}
-                            {calculations && (
-                                <div className="card p-6">
-                                    <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                                        <FiPercent className="text-teal-500" />
-                                        Breakdown
-                                    </h3>
+                                    {/* Principal vs Interest Visualization */}
+                                    <div className="space-y-3 pt-1">
+                                        <div className="flex justify-between items-center text-xs font-medium text-gray-700 dark:text-gray-300">
+                                            <span>Repayment breakdown</span>
+                                            <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
+                                                {calculations.totalPayable > 0
+                                                    ? `${((principal / calculations.totalPayable) * 100).toFixed(0)}% principal`
+                                                    : '100%'}
+                                            </span>
+                                        </div>
 
-                                    {/* Visual breakdown bar */}
-                                    <div className="h-4 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 mb-4">
                                         <div
-                                            className="h-full bg-gradient-to-r from-teal-500 to-teal-600"
-                                            style={{
-                                                width: `${(principal / calculations.totalPayable) * 100}%`,
-                                            }}
-                                        />
+                                            className="h-3 rounded-full overflow-hidden bg-gray-100 dark:bg-white/[0.08] flex"
+                                            role="progressbar"
+                                            aria-label="Principal vs Interest breakdown"
+                                        >
+                                            <div
+                                                className="h-full bg-primary transition-all duration-300"
+                                                style={{
+                                                    width: `${calculations.totalPayable > 0 ? Math.min(100, Math.max(0, (principal / calculations.totalPayable) * 100)) : 100}%`,
+                                                }}
+                                                title="Principal"
+                                            />
+                                            <div
+                                                className="h-full bg-emerald-500 transition-all duration-300"
+                                                style={{
+                                                    width: `${calculations.totalPayable > 0 ? Math.min(100, Math.max(0, (calculations.totalInterest / calculations.totalPayable) * 100)) : 0}%`,
+                                                }}
+                                                title="Interest"
+                                            />
+                                        </div>
+
+                                        <div className="flex justify-between text-xs font-mono pt-1">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2.5 h-2.5 rounded-full bg-primary flex-shrink-0" />
+                                                <span className="text-gray-600 dark:text-gray-400">
+                                                    Principal:{' '}
+                                                    <strong className="text-gray-900 dark:text-white font-medium">
+                                                        {formatCurrency(principal)}
+                                                    </strong>
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                                                <span className="text-gray-600 dark:text-gray-400">
+                                                    Interest:{' '}
+                                                    <strong className="text-gray-900 dark:text-white font-medium">
+                                                        {formatCurrency(calculations.totalInterest)}
+                                                    </strong>
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
 
-                                    <div className="flex justify-between text-sm">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-3 h-3 rounded-full bg-teal-500" />
-                                            <span className="text-gray-600 dark:text-gray-400">
-                                                Principal: {formatCurrency(principal)}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-3 h-3 rounded-full bg-gray-300 dark:bg-gray-600" />
-                                            <span className="text-gray-600 dark:text-gray-400">
-                                                Interest: {formatCurrency(calculations.totalInterest)}
-                                            </span>
-                                        </div>
+                                    {/* Interest Context */}
+                                    <div className="flex items-center gap-2.5 text-xs text-gray-700 dark:text-gray-300 py-2.5 px-3.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.05]">
+                                        <FiInfo className="w-3.5 h-3.5 flex-shrink-0 text-gray-400 dark:text-gray-500" />
+                                        <span>
+                                            Interest adds{' '}
+                                            <strong className="text-gray-900 dark:text-white font-medium">
+                                                {calculations.interestPercentage.toFixed(1)}%
+                                            </strong>{' '}
+                                            to the original loan amount.
+                                        </span>
                                     </div>
-
-                                    <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                                        <p className="text-sm text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                                            <FiInfo className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                                            Interest adds {calculations.interestPercentage.toFixed(1)}% to your loan amount
-                                        </p>
-                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-white dark:bg-surface-elevated border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-8 shadow-[0_1px_3px_rgba(0,0,0,0.02)] text-center">
+                                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                                        Enter valid loan details
+                                    </p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                        to see your repayment estimate.
+                                    </p>
                                 </div>
                             )}
 
-                            {/* Disclaimer */}
-                            <div className="card p-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
-                                <p className="text-sm text-blue-800 dark:text-blue-300 flex items-start gap-2">
-                                    <FiInfo className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                                    <span>
-                                        <strong>Estimate Only:</strong> Actual loan terms may vary based on eligibility and approval. This calculator uses the same formula as our loan creation system.
-                                    </span>
+                            {/* Share Action */}
+                            <button
+                                type="button"
+                                onClick={handleShare}
+                                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-semibold text-gray-800 dark:text-gray-200 bg-white dark:bg-surface-elevated border border-black/[0.08] dark:border-white/[0.10] hover:bg-gray-50 dark:hover:bg-white/[0.04] hover:-translate-y-0.5 active:scale-[0.98] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+                            >
+                                <FiShare2 className="w-3.5 h-3.5" />
+                                <span>Share calculation</span>
+                            </button>
+
+                            {/* Estimate Disclaimer - Clean, unboxed footer */}
+                            <div className="pt-2 px-1 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+                                <div className="flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
+                                    <FiInfo className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
+                                    <span>Estimate only</span>
+                                </div>
+                                <p className="leading-relaxed pl-5 text-xs text-gray-500 dark:text-gray-400">
+                                    Actual loan terms may vary based on eligibility and approval. This calculator uses the same formula as the loan creation system.
                                 </p>
                             </div>
-
-                            {/* Share button */}
-                            <button
-                                onClick={handleShare}
-                                className="btn btn-secondary w-full"
-                            >
-                                Share This Calculation
-                            </button>
                         </motion.div>
                     </div>
                 </div>

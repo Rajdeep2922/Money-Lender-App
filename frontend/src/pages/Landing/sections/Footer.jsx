@@ -1,154 +1,196 @@
-import { useState } from 'react';
-import { Zap, Github, Linkedin } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { GithubLogo, LinkedinLogo } from '@phosphor-icons/react';
+import BrandLogo from '../../../components/common/BrandLogo';
+import { triggerDashboardEntryReveal } from '../../../utils/authReveal';
 
-const cols = [
-  {
-    title: 'Product',
-    links: [
-      { label: 'Features', href: '#features-section', internal: false },
-      { label: 'Pricing', href: '#pricing', internal: false },
-      { label: 'How It Works', href: '#how-it-works', internal: false },
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      { label: 'About Us', href: '/about', internal: true },
-      { label: 'Contact', href: '#contact', internal: false },
-    ],
-  },
-  {
-    title: 'Support',
-    links: [
-      { label: 'Help Center', href: '#', internal: false },
-      { label: 'Privacy Policy', href: '/privacy-policy', internal: true },
-    ],
-  },
-];
-
+/**
+ * Footer Component — Compact, Founder-Built Product Ending
+ *
+ * Visual Areas:
+ * Area A: Product identity, brief description, and developer GitHub & LinkedIn links
+ * Area B: Concise navigation list with active Product & Company routes
+ * Bottom Row: Subtle copyright notice and non-duplicated legal links (Privacy Policy & Terms)
+ */
 export default function Footer() {
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const scrollTo = (href) => {
-    if (href.startsWith('#')) {
-      document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  const isLandingPage = location.pathname === '/' || location.pathname === '/landing';
 
-  const handleSubscribe = (e) => {
+  const handleScrollTo = (e, targetId) => {
     e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
-      setEmail('');
+    if (isLandingPage) {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate('/landing');
+      setTimeout(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 400);
     }
   };
+
+  const footerMotion = shouldReduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 8 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: '-20px' },
+        transition: { duration: 0.35, ease: 'easeOut' },
+      };
 
   return (
-    <footer style={{ background: '#020617', borderTop: '1px solid rgba(255,255,255,0.06)', padding: '3.5rem 0 1.5rem' }}>
-      <div className="container">
-        <div className="footer-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '2.5rem', marginBottom: '3rem' }}>
-          {/* Brand */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.875rem' }}>
-              <div style={{ width: '2rem', height: '2rem', borderRadius: '0.5rem', background: 'linear-gradient(135deg,#06b6d4,#10b981)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 12px rgba(6,182,212,0.35)' }}>
-                <Zap size={14} color="#fff" fill="#fff" />
-              </div>
-              <span style={{ fontWeight: 700, fontSize: '0.975rem', color: '#f1f5f9' }}>Money Lenders</span>
-            </div>
-            <p style={{ fontSize: '0.825rem', color: '#475569', lineHeight: 1.65, marginBottom: '1.25rem' }}>
-              Smart lending for growing businesses. Manage your portfolio with confidence.
+    <footer
+      id="contact"
+      className="relative w-full bg-[#ECF1F7] border-t border-[#DCE5EF] text-[#0F172A] select-none pt-9 sm:pt-11 pb-6 sm:pb-7 overflow-hidden"
+      style={{ backgroundColor: '#ECF1F7' }}
+    >
+      <motion.div
+        {...footerMotion}
+        className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8"
+      >
+        {/* ── Main Footer Areas: Balanced & Grouped Naturally ── */}
+        <div className="flex flex-col md:flex-row items-start gap-10 sm:gap-14 lg:gap-20">
+          {/* ── Area A: Product Identity & Developer Social Links ── */}
+          <div className="flex flex-col max-w-sm shrink-0">
+            <Link
+              to="/landing"
+              className="inline-flex items-center gap-2 no-underline text-[#0F172A]"
+            >
+              <BrandLogo size={24} />
+              <span className="font-bold text-sm tracking-tight text-[#0F172A]">
+                Money Lender
+              </span>
+            </Link>
+
+            <p className="text-xs text-slate-600 mt-2 leading-relaxed font-normal max-w-xs">
+              Practical loan management, automated interest calculations, and clear repayment tracking for everyday lenders.
             </p>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+
+            {/* Developer Social Links */}
+            <div className="flex items-center gap-3.5 mt-3.5 text-xs font-medium text-slate-600">
               <a
                 href="https://github.com/Rajdeep2922"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ width: 34, height: 34, borderRadius: '0.5rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', transition: 'all 0.2s', textDecoration: 'none' }}
-                onMouseEnter={e => { e.currentTarget.style.color = '#22d3ee'; e.currentTarget.style.borderColor = 'rgba(34,211,238,0.3)'; }}
-                onMouseLeave={e => { e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
+                aria-label="GitHub Repository"
+                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-[#2563EB] transition-colors no-underline group"
               >
-                <Github size={15} />
+                <GithubLogo size={14} weight="fill" className="text-slate-500 group-hover:text-[#2563EB] transition-colors" />
+                <span>GitHub</span>
               </a>
+              <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
               <a
                 href="https://www.linkedin.com/in/rajdeep-singh-3900b12b9/"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ width: 34, height: 34, borderRadius: '0.5rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', transition: 'all 0.2s', textDecoration: 'none' }}
-                onMouseEnter={e => { e.currentTarget.style.color = '#22d3ee'; e.currentTarget.style.borderColor = 'rgba(34,211,238,0.3)'; }}
-                onMouseLeave={e => { e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
+                aria-label="LinkedIn Profile"
+                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-[#2563EB] transition-colors no-underline group"
               >
-                <Linkedin size={15} />
+                <LinkedinLogo size={14} weight="fill" className="text-slate-500 group-hover:text-[#2563EB] transition-colors" />
+                <span>LinkedIn</span>
               </a>
             </div>
           </div>
 
-          {/* Link columns */}
-          {cols.map(col => (
-            <div key={col.title}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '1rem' }}>{col.title}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-                {col.links.map(({ label, href, internal }) =>
-                  internal ? (
-                    <Link key={label} to={href}
-                      style={{ fontSize: '0.85rem', color: '#64748b', textDecoration: 'none', transition: 'color 0.2s' }}
-                      onMouseEnter={e => e.target.style.color = '#22d3ee'}
-                      onMouseLeave={e => e.target.style.color = '#64748b'}>
-                      {label}
-                    </Link>
-                  ) : (
-                    <a key={label} href={href} onClick={e => { if (href.startsWith('#')) { e.preventDefault(); scrollTo(href); } }}
-                      style={{ fontSize: '0.85rem', color: '#64748b', textDecoration: 'none', transition: 'color 0.2s' }}
-                      onMouseEnter={e => e.target.style.color = '#22d3ee'}
-                      onMouseLeave={e => e.target.style.color = '#64748b'}>
-                      {label}
-                    </a>
-                  )
-                )}
-              </div>
+          {/* ── Area B: Product & Company Links (Comfortable Gap, Not Pushed to Extreme Right) ── */}
+          <div className="flex items-start gap-12 sm:gap-16 pt-0.5">
+            {/* Product Column */}
+            <div className="min-w-[110px]">
+              <h3 className="text-[11px] font-semibold tracking-wider text-[#0F172A] uppercase mb-2.5">
+                Product
+              </h3>
+              <ul className="space-y-2 p-0 m-0 list-none">
+                <li>
+                  <a
+                    href="#features"
+                    onClick={(e) => handleScrollTo(e, 'features')}
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline cursor-pointer block"
+                  >
+                    Features
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#how-it-works"
+                    onClick={(e) => handleScrollTo(e, 'how-it-works')}
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline cursor-pointer block"
+                  >
+                    How It Works
+                  </a>
+                </li>
+                <li>
+                  <Link
+                    to="/calculator"
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline block"
+                  >
+                    Calculator
+                  </Link>
+                </li>
+              </ul>
             </div>
-          ))}
 
-          {/* Newsletter */}
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '1rem' }}>Stay Updated</div>
-            <p style={{ fontSize: '0.825rem', color: '#475569', marginBottom: '0.875rem', lineHeight: 1.6 }}>
-              Subscribe to get the latest updates and product news.
-            </p>
-            {subscribed ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#34d399', fontSize: '0.85rem', fontWeight: 600 }}>
-                <span>✓</span> Thanks for subscribing!
-              </div>
-            ) : (
-              <form className="footer-newsletter-form" onSubmit={handleSubscribe} style={{ display: 'flex', gap: '0.5rem' }}>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  required
-                  style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '0.625rem', padding: '0.6rem 0.875rem', fontSize: '0.82rem', color: '#f1f5f9', outline: 'none' }}
-                />
-                <button type="submit" className="btn-glow" style={{ padding: '0.6rem 0.875rem', fontSize: '0.82rem', borderRadius: '0.625rem', flexShrink: 0, width: 'auto' }}>→</button>
-              </form>
-            )}
+            {/* Company Column */}
+            <div className="min-w-[110px]">
+              <h3 className="text-[11px] font-semibold tracking-wider text-[#0F172A] uppercase mb-2.5">
+                Company
+              </h3>
+              <ul className="space-y-2 p-0 m-0 list-none">
+                <li>
+                  <Link
+                    to="/about"
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline block"
+                  >
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/login"
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline block"
+                  >
+                    Sign In
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/register"
+                    onClick={triggerDashboardEntryReveal}
+                    className="text-xs text-slate-600 hover:text-[#2563EB] transition-colors no-underline block"
+                  >
+                    Get Started
+                  </Link>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="footer-bottom" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
-          <p style={{ fontSize: '0.8rem', color: '#334155' }}>© 2026 Money Lenders. All rights reserved.</p>
-          <div style={{ display: 'flex', gap: '1.25rem' }}>
-            <Link to="/privacy-policy" style={{ fontSize: '0.8rem', color: '#334155', textDecoration: 'none', transition: 'color 0.2s' }}
-              onMouseEnter={e => e.target.style.color = '#22d3ee'}
-              onMouseLeave={e => e.target.style.color = '#334155'}>Privacy Policy</Link>
-            <a href="#" style={{ fontSize: '0.8rem', color: '#334155', textDecoration: 'none', transition: 'color 0.2s' }}
-              onMouseEnter={e => e.target.style.color = '#22d3ee'}
-              onMouseLeave={e => e.target.style.color = '#334155'}>Cookies</a>
+        {/* ── Hairline Divider & Subtle Bottom Row ── */}
+        <div className="border-t border-[#DCE5EF] mt-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-normal">
+          <span>© 2026 Money Lender. All rights reserved.</span>
+
+          {/* Legal Links (Single non-duplicated Privacy Policy + Terms) */}
+          <div className="flex items-center gap-3">
+            <Link
+              to="/privacy-policy"
+              className="text-slate-500 hover:text-[#2563EB] transition-colors no-underline"
+            >
+              Privacy Policy
+            </Link>
+            <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+            <Link
+              to="/legal"
+              className="text-slate-500 hover:text-[#2563EB] transition-colors no-underline"
+            >
+              Terms
+            </Link>
           </div>
         </div>
-      </div>
+      </motion.div>
     </footer>
   );
 }
+

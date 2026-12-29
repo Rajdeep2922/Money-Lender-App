@@ -16,6 +16,7 @@ router.post('/', validateLoan, loanController.createLoan);
 router.post('/:id/approve', loanController.approveLoan);
 router.post('/:id/cancel', loanController.cancelLoan);
 router.post('/:id/foreclose', loanController.forecloseLoan);
+router.post('/:id/complete', loanController.completeLoan);
 
 // Schedule and Balance
 router.get('/:id/amortization', loanController.getAmortizationSchedule);
@@ -29,6 +30,8 @@ router.patch('/:id/status', loanController.updateLoanStatus);
 
 // Documents
 router.get('/:id/agreement', loanController.downloadAgreement);
+router.post('/:id/agreement/customized/preview', loanController.previewCustomAgreement);
+router.post('/:id/agreement/customized/approve', loanController.approveCustomAgreement);
 router.get('/:id/statement', loanController.downloadStatement);
 router.get('/:id/noc', loanController.downloadNOC);
 router.get('/:id/settlement-certificate', loanController.downloadSettlementCertificate);

@@ -13,196 +13,307 @@ const fonts = {
 const printer = new PdfPrinter(fonts);
 
 /**
- * Generate Loan Agreement PDF
+ * Generate Personal Loan Agreement PDF
+ * @param {Object} loan       - Populated Loan document (customerId populated)
+ * @param {Object} lender     - Lender document
+ * @param {Object} [snapshot] - Immutable agreementSnapshot embedded in the loan.
+ *                              If absent, falls back gracefully. Never fetches live policies.
  */
-const generateLoanAgreement = async (loan, lender) => {
+const generateLoanAgreement = async (loan, lender, snapshot = {}) => {
     const businessName = lender?.businessName || 'MoneyLender';
     const customer = loan.customerId;
-    const termsAndConditions = lender?.termsAndConditions || '1. The borrower shall pay the EMI on time.\n2. Late payments will incur penalties.';
 
-    // Debug: Check if lender has companyStamp
-    console.log('PDF Generation - Lender has companyStamp:', !!lender?.companyStamp);
+    // ── Resolve snapshot metadata (immutable record only, never fetched live) ──
+    const s = snapshot || {};
+    const agreementVersion  = s.agreementVersion  || 'v1.0';
+    const termsVersion      = s.termsVersion      || 'v1.0';
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────
+    const fmt = (n) => `Rs. ${(n || 0).toLocaleString('en-IN')}`;
+    const fmtDate = (d) => d
+        ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'N/A';
+
+    // ── Foreclosure — user-friendly wording ───────────────────────────────────────
+    const foreclosurePolicyStr = (() => {
+        const p = loan.foreclosurePolicy || 'WITHOUT_DISCOUNT';
+        if (p === 'NOT_ALLOWED')      return 'Not Allowed';
+        if (p === 'WITHOUT_DISCOUNT') return 'Allowed – No Discount';
+        if (p === 'MANUAL_DISCOUNT')  return 'Manual Discount Allowed';
+        return p;
+    })();
+
+    // ── Grace / late fee summary ──────────────────────────────────────────────────
+    const graceDays = loan.gracePeriodDays || 0;
+    const lateFeeStr = (() => {
+        const t = loan.lateFeeType || 'none';
+        if (t === 'fixed')      return `Rs. ${loan.lateFeeValue || 0} (fixed) after grace`;
+        if (t === 'percentage') return `${loan.lateFeeValue || 0}% of EMI after grace`;
+        return 'None';
+    })();
+
+    // ── Lender address ────────────────────────────────────────────────────────────
+    const lenderAddr = lender?.address
+        ? [lender.address.street, lender.address.city, lender.address.state].filter(Boolean).join(', ')
+        : '';
+
+    // ── Agreement date line ───────────────────────────────────────────────────────
+    const agreementDate = fmtDate(loan.agreementGeneratedAt || new Date());
+
+    // ── Legal Center URL (dynamic — reads FRONTEND_URL from environment) ─────────
+    // IMPORTANT: Set FRONTEND_URL in your deployment environment variables.
+    // If not set in production, the agreement PDF will show localhost — set it!
+    const frontendOrigin = (() => {
+        const url = process.env.FRONTEND_URL;
+        if (!url && process.env.NODE_ENV === 'production') {
+            console.error('[pdfGenerator] WARNING: FRONTEND_URL is not set. PDF will show localhost. Set FRONTEND_URL in your production environment.');
+        }
+        return (url || 'http://localhost:5173').replace(/\/$/, '');
+    })();
+    const legalCenterUrl = `${frontendOrigin}/legal`;
 
     const docDefinition = {
         pageSize: 'A4',
-        pageMargins: [40, 60, 40, 45],
+        pageMargins: [36, 52, 36, 36],
+
+        // ── No footer ─────────────────────────────────────────────────────────────
+        footer: null,
+
         header: {
-            margin: [40, 20, 40, 0],
+            margin: [36, 15, 36, 0],
             columns: [
-                { text: businessName.toUpperCase(), fontSize: 12, bold: true, color: '#0d9488' },
-                { text: 'LOAN AGREEMENT', fontSize: 12, bold: true, color: '#111827', alignment: 'right' }
+                { text: businessName.toUpperCase(), fontSize: 11, bold: true, color: '#0d9488' },
+                { text: 'PERSONAL LOAN AGREEMENT', fontSize: 11, bold: true, color: '#111827', alignment: 'right' }
             ]
         },
+
         content: [
-            // Decorative Line
+            // ── Teal rule ─────────────────────────────────────────────────────────
             {
-                canvas: [{ type: 'rect', x: 0, y: 0, w: 515, h: 2, color: '#0d9488' }],
-                margin: [0, 0, 0, 15]
+                canvas: [{ type: 'rect', x: 0, y: 0, w: 523, h: 2, color: '#0d9488' }],
+                margin: [0, 0, 0, 10]
             },
 
-            // Parties Section - Two-Column Layout with Borders
+            // ── Parties (2-col) ───────────────────────────────────────────────────
             {
                 table: {
-                    widths: ['*', 10, '*'],
+                    widths: ['*', 8, '*'],
                     body: [[
-                        // Lender Box
                         {
                             stack: [
-                                { text: 'LENDER DETAILS', fontSize: 9, bold: true, color: '#0d9488', margin: [0, 0, 0, 8] },
-                                { text: businessName, fontSize: 12, bold: true, color: '#111827', margin: [0, 0, 0, 4] },
-                                { text: lender?.address || 'Address: N/A', fontSize: 9, color: '#4b5563', margin: [0, 0, 0, 3] },
-                                { text: `Phone: ${lender?.phone || 'N/A'}`, fontSize: 9, color: '#4b5563', margin: [0, 0, 0, 2] },
-                                { text: `Email: ${lender?.email || 'N/A'}`, fontSize: 9, color: '#4b5563' }
+                                { text: 'LENDER', fontSize: 7.5, bold: true, color: '#0d9488', margin: [0, 0, 0, 4] },
+                                { text: businessName, fontSize: 10, bold: true, color: '#111827', margin: [0, 0, 0, 2] },
+                                lenderAddr ? { text: lenderAddr, fontSize: 7.5, color: '#4b5563', margin: [0, 0, 0, 1] } : { text: '' },
+                                { text: `Ph: ${lender?.phone || 'N/A'}  |  ${lender?.email || 'N/A'}`, fontSize: 7.5, color: '#4b5563' },
+                                lender?.panNumber ? { text: `PAN: ${lender.panNumber}`, fontSize: 7.5, color: '#6b7280', margin: [0, 1, 0, 0] } : { text: '' },
                             ],
-                            fillColor: '#f0fdfa',
-                            margin: [10, 10, 10, 10]
+                            fillColor: '#f0fdfa', margin: [8, 7, 8, 7]
                         },
-                        // Spacer (no border)
                         { text: '', border: [false, false, false, false] },
-                        // Borrower Box
                         {
                             stack: [
-                                { text: 'BORROWER DETAILS', fontSize: 9, bold: true, color: '#6b7280', margin: [0, 0, 0, 8] },
+                                { text: 'BORROWER', fontSize: 7.5, bold: true, color: '#6b7280', margin: [0, 0, 0, 4] },
                                 {
                                     columns: [
                                         {
                                             width: '*',
                                             stack: [
-                                                { text: `${customer.firstName} ${customer.lastName}`, fontSize: 12, bold: true, color: '#111827', margin: [0, 0, 0, 4] },
-                                                { text: `Phone: ${customer.phone || 'N/A'}`, fontSize: 9, color: '#4b5563', margin: [0, 0, 0, 2] },
-                                                { text: `Email: ${customer.email || 'N/A'}`, fontSize: 9, color: '#4b5563', margin: [0, 0, 0, 2] },
-                                                customer.address?.city ? { text: `${customer.address.city}, ${customer.address.state || ''}`, fontSize: 9, color: '#6b7280' } : { text: '' }
+                                                { text: `${customer.firstName} ${customer.lastName}`, fontSize: 10, bold: true, color: '#111827', margin: [0, 0, 0, 2] },
+                                                { text: `Ph: ${customer.phone || 'N/A'}`, fontSize: 7.5, color: '#4b5563', margin: [0, 0, 0, 1] },
+                                                { text: `Email: ${customer.email || 'N/A'}`, fontSize: 7.5, color: '#4b5563', margin: [0, 0, 0, 1] },
+                                                customer.aadhaarNumber ? { text: `Aadhaar: ${customer.aadhaarNumber}`, fontSize: 7.5, color: '#6b7280' } : { text: '' },
                                             ]
                                         },
-                                        customer.photo ? {
-                                            width: 70,
-                                            stack: [{ image: customer.photo, fit: [60, 75], alignment: 'center' }]
-                                        } : { width: 0, text: '' }
+                                        customer.photo
+                                            ? { width: 52, stack: [{ image: customer.photo, fit: [48, 58], alignment: 'center' }] }
+                                            : { width: 0, text: '' }
                                     ]
                                 }
                             ],
-                            fillColor: '#f9fafb',
-                            margin: [10, 10, 10, 10]
+                            fillColor: '#f9fafb', margin: [8, 7, 8, 7]
                         }
                     ]]
                 },
                 layout: {
-                    hLineWidth: (i) => 1,
-                    vLineWidth: (i) => (i === 1 || i === 2) ? 0 : 1, // No border on spacer
+                    hLineWidth: () => 0.7,
+                    vLineWidth: (i) => (i === 1 || i === 2) ? 0 : 0.7,
                     hLineColor: () => '#d1d5db',
                     vLineColor: () => '#d1d5db',
-                    paddingLeft: () => 0,
-                    paddingRight: () => 0,
-                    paddingTop: () => 0,
-                    paddingBottom: () => 0
+                    paddingLeft: () => 0, paddingRight: () => 0,
+                    paddingTop: () => 0,  paddingBottom: () => 0
                 },
-                margin: [0, 0, 0, 20]
+                margin: [0, 0, 0, 10]
             },
 
-            // Date
-            { text: `Agreement Date: ${new Date().toLocaleDateString()}`, fontSize: 9, italics: true, color: '#6b7280', alignment: 'right', margin: [0, 0, 0, 15] },
+            // ── Agreement Information line ─────────────────────────────────────────
+            {
+                text: `Agreement Date: ${agreementDate}    |    Agreement Ref: ${agreementVersion}    |    Policy Ref: ${termsVersion}`,
+                fontSize: 7.5, italics: true, color: '#6b7280', alignment: 'right', margin: [0, 0, 0, 12]
+            },
 
-            // Loan Details Section
-            { text: 'KEY LOAN TERMS', fontSize: 10, bold: true, color: '#111827', margin: [0, 0, 0, 8] },
+            // ── Key Loan Terms ────────────────────────────────────────────────────
+            { text: 'KEY LOAN TERMS', fontSize: 9, bold: true, color: '#111827', margin: [0, 0, 0, 5] },
             {
                 table: {
-                    widths: ['*', '*'],
+                    widths: ['*', '*', '*', '*'],
                     body: [
                         [
-                            { text: 'Loan Number', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: loan.loanNumber, fontSize: 9, bold: true, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Loan Number',    fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: loan.loanNumber,  fontSize: 7.5, bold: true, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'Principal',      fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmt(loan.principal), fontSize: 7.5, bold: true, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                         [
-                            { text: 'Principal Amount', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: `Rs. ${loan.principal.toLocaleString()}`, fontSize: 9, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Interest Rate', fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: `${loan.monthlyInterestRate}%/mo (${loan.interestType === 'compound' ? 'Compound' : 'Simple'})`, fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'Tenure',        fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: `${loan.loanDurationMonths} Months`, fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                         [
-                            { text: 'Interest Rate', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: `${loan.monthlyInterestRate}% / month (${loan.interestType === 'compound' ? 'Compound' : 'Simple'})`, fontSize: 9, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Monthly EMI',   fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmt(loan.monthlyEMI), fontSize: 7.5, bold: true, color: '#0d9488', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'Total Payable', fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmt(loan.totalAmountPayable), fontSize: 7.5, bold: true, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                         [
-                            { text: 'Tenure', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: `${loan.loanDurationMonths} Months`, fontSize: 9, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Start Date',   fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmtDate(loan.startDate), fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'End Date',     fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmtDate(loan.endDate), fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                         [
-                            { text: 'Monthly EMI', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: `Rs. ${loan.monthlyEMI.toLocaleString()}`, fontSize: 9, bold: true, color: '#0d9488', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Grace Period', fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: `${graceDays} day${graceDays !== 1 ? 's' : ''}`, fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'Late Fee',     fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: lateFeeStr,     fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                         [
-                            { text: 'Start Date', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: new Date(loan.startDate).toLocaleDateString(), fontSize: 9, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
-                        ],
-                        [
-                            { text: 'Total Payable', fontSize: 9, color: '#4b5563', margin: [5, 6, 0, 6] },
-                            { text: `Rs. ${loan.totalAmountPayable?.toLocaleString() || 'N/A'}`, fontSize: 9, bold: true, color: '#111827', alignment: 'right', margin: [0, 6, 5, 6] }
+                            { text: 'Foreclosure',    fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: foreclosurePolicyStr, fontSize: 7.5, color: '#111827', alignment: 'right', margin: [0, 5, 4, 5] },
+                            { text: 'Total Interest', fontSize: 7.5, color: '#4b5563', margin: [4, 5, 0, 5] },
+                            { text: fmt(loan.totalInterestAmount), fontSize: 7.5, color: '#b45309', alignment: 'right', margin: [0, 5, 4, 5] }
                         ],
                     ]
                 },
                 layout: {
-                    fillColor: (i) => (i % 2 === 0) ? '#f9fafb' : null,
+                    fillColor: (i) => i % 2 === 0 ? '#f9fafb' : null,
                     hLineWidth: () => 0.5,
-                    vLineWidth: () => 0,
-                    hLineColor: () => '#e5e7eb'
-                }
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#e5e7eb',
+                    vLineColor: () => '#e5e7eb'
+                },
+                margin: [0, 0, 0, 14]
             },
 
-            // Terms and Conditions
-            { text: 'TERMS AND CONDITIONS', fontSize: 10, bold: true, color: '#111827', margin: [0, 15, 0, 8] },
+            // ── Key Legal Terms ───────────────────────────────────────────────────
+            { text: 'KEY LEGAL TERMS', fontSize: 9, bold: true, color: '#111827', margin: [0, 0, 0, 6] },
             {
-                text: termsAndConditions,
-                fontSize: 9,
-                lineHeight: 1.4,
-                color: '#374151',
-                alignment: 'justify'
+                table: {
+                    widths: ['*'],
+                    body: [[
+                        {
+                            stack: [
+                                {
+                                    text: 'This loan agreement is governed by the following important policies:',
+                                    fontSize: 7.5, color: '#374151', lineHeight: 1.4, margin: [0, 0, 0, 6]
+                                },
+                                {
+                                    ul: [
+                                        'Loan repayments must be made according to the agreed EMI schedule.',
+                                        'Interest, foreclosure options, grace periods and overdue charges are governed by the agreed loan terms.',
+                                        'Your personal information and loan records are securely maintained and used only for legitimate loan administration.',
+                                        'The terms and policies accepted at the time of signing remain applicable to this agreement even if future policy updates are published.',
+                                    ],
+                                    fontSize: 7.5, color: '#374151', lineHeight: 1.45,
+                                    markerColor: '#0d9488', margin: [4, 0, 0, 8]
+                                },
+                                {
+                                    text: [
+                                        {
+                                            text: 'For complete Terms & Conditions and all legal policies, please visit our ',
+                                            fontSize: 7.5, color: '#374151'
+                                        },
+                                        {
+                                            text: 'Legal Center',
+                                            fontSize: 7.5, color: '#0d9488', bold: true,
+                                            link: legalCenterUrl,
+                                            decoration: 'underline', decorationColor: '#0d9488'
+                                        },
+                                        {
+                                            text: '.',
+                                            fontSize: 7.5, color: '#374151'
+                                        },
+                                    ]
+                                },
+                            ],
+                            margin: [10, 8, 10, 8]
+                        }
+                    ]]
+                },
+                layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#d1d5db',
+                    vLineColor: () => '#d1d5db',
+                    fillColor: () => '#fafafa'
+                },
+                margin: [0, 0, 0, 12]
             },
 
-            // Signatures
+            // ── Borrower Declaration ──────────────────────────────────────────────
+            { text: 'BORROWER DECLARATION', fontSize: 9, bold: true, color: '#111827', margin: [0, 0, 0, 5] },
             {
-                margin: [0, 25, 0, 0],
+                table: {
+                    widths: ['*'],
+                    body: [[
+                        {
+                            text: 'The borrower acknowledges receiving the loan amount stated in this agreement and confirms that they have read, understood, and voluntarily accepted the terms of this Personal Loan Agreement and the applicable legal policies referenced above.',
+                            fontSize: 7.5, color: '#374151', lineHeight: 1.5, margin: [10, 7, 10, 7]
+                        }
+                    ]]
+                },
+                layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#d1d5db',
+                    vLineColor: () => '#d1d5db',
+                    fillColor: () => '#fffbeb'
+                },
+                margin: [0, 0, 0, 16]
+            },
+
+            // ── Signature Section ─────────────────────────────────────────────────
+            {
                 columns: [
                     {
                         width: '45%',
                         stack: [
-                            { text: 'LENDER SIGNATURE', fontSize: 8, bold: true, color: '#6b7280', decoration: 'underline', margin: [0, 0, 0, 5] },
-                            lender?.companyStamp ? {
-                                image: lender.companyStamp,
-                                width: 60,
-                                margin: [0, 5, 0, 5]
-                            } : { text: '\n\n', margin: [0, 15, 0, 15] },
-                            { text: '________________________', fontSize: 9, color: '#9ca3af' },
-                            { text: businessName, fontSize: 9, bold: true, margin: [0, 5, 0, 0] },
-                            { text: `PAN: ${lender?.panNumber || 'N/A'}`, fontSize: 7, color: '#6b7280' }
+                            { text: 'LENDER SIGNATURE', fontSize: 7.5, bold: true, color: '#6b7280', margin: [0, 0, 0, 4] },
+                            lender?.companyStamp
+                                ? { image: lender.companyStamp, width: 55, margin: [0, 3, 0, 3] }
+                                : { text: '\n\n', margin: [0, 12, 0, 12] },
+                            { text: '____________________________', fontSize: 8.5, color: '#9ca3af' },
+                            { text: businessName, fontSize: 8, bold: true, margin: [0, 4, 0, 0] },
+                            lender?.panNumber ? { text: `PAN: ${lender.panNumber}`, fontSize: 7, color: '#6b7280' } : { text: '' }
                         ]
                     },
-                    {
-                        width: '10%',
-                        text: ''
-                    },
+                    { width: '10%', text: '' },
                     {
                         width: '45%',
                         stack: [
-                            { text: 'BORROWER SIGNATURE', fontSize: 8, bold: true, color: '#6b7280', decoration: 'underline', margin: [0, 0, 0, 5] },
-                            customer.signature ? {
-                                image: customer.signature,
-                                width: 60,
-                                margin: [0, 5, 0, 5]
-                            } : { text: '\n\n', margin: [0, 15, 0, 15] },
-                            { text: '________________________', fontSize: 9, color: '#9ca3af' },
-                            { text: `${customer.firstName} ${customer.lastName}`, fontSize: 9, bold: true, margin: [0, 5, 0, 0] },
-                            { text: `Aadhaar: ${customer.aadhaarNumber || 'N/A'}`, fontSize: 7, color: '#6b7280' }
+                            { text: 'BORROWER SIGNATURE', fontSize: 7.5, bold: true, color: '#6b7280', margin: [0, 0, 0, 4] },
+                            customer.signature
+                                ? { image: customer.signature, width: 55, margin: [0, 3, 0, 3] }
+                                : { text: '\n\n', margin: [0, 12, 0, 12] },
+                            { text: '____________________________', fontSize: 8.5, color: '#9ca3af' },
+                            { text: `${customer.firstName} ${customer.lastName}`, fontSize: 8, bold: true, margin: [0, 4, 0, 0] },
+                            customer.aadhaarNumber ? { text: `Aadhaar: ${customer.aadhaarNumber}`, fontSize: 7, color: '#6b7280' } : { text: '' }
                         ]
                     }
                 ]
             }
-
         ],
-        footer: {
-            columns: [
-                { text: `Generated: ${new Date().toLocaleDateString()}`, fontSize: 7, color: '#9ca3af' },
-                { text: 'Page 1 of 1', fontSize: 7, color: '#9ca3af', alignment: 'right' }
-            ],
-            margin: [40, 10, 40, 0]
-        },
+
         defaultStyle: { font: 'Roboto' }
     };
 
@@ -210,9 +321,6 @@ const generateLoanAgreement = async (loan, lender) => {
 };
 
 
-/**
- * Generate Loan Statement PDF
- */
 const generateLoanStatement = async (loan, lender, payments) => {
     const businessName = lender?.businessName || 'MoneyLender';
     const customer = loan.customerId;
@@ -1243,8 +1351,622 @@ const generateSettlementCertificate = async (loan, lender, settlementData) => {
     return printer.createPdfKitDocument(docDefinition);
 };
 
+/**
+ * Generate Customized Personal Loan Agreement PDF
+ * Reads purely from immutable snapshot.customAgreementDetails. Never reads live loan data.
+ * @param {Object} snapshot - loan.agreementSnapshot
+ * @param {Object} lender   - Lender document
+ */
+const generateCustomizedAgreement = async (snapshot = {}, lender = {}) => {
+    const details = snapshot.customAgreementDetails || {};
+    const businessName = lender?.businessName || 'MoneyLender';
+    const agreementVersion = snapshot.agreementVersion || 'v1.0';
+
+    const fmt = (n) => `Rs. ${(n || 0).toLocaleString('en-IN')}`;
+    const fmtDate = (d) => d
+        ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'N/A';
+
+    const foreclosurePolicyStr = (() => {
+        const p = details.foreclosurePolicy || 'WITHOUT_DISCOUNT';
+        if (p === 'NOT_ALLOWED') return 'Not Allowed';
+        if (p === 'WITHOUT_DISCOUNT') return 'Allowed – No Discount';
+        if (p === 'MANUAL_DISCOUNT') return 'Manual Discount Allowed';
+        return p;
+    })();
+
+    const lenderAddr = lender?.address
+        ? [lender.address.street, lender.address.city, lender.address.state].filter(Boolean).join(', ')
+        : '';
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const legalCenterUrl = `${frontendUrl.replace(/\/$/, '')}/legal`;
+
+    const content = [
+        // Header
+        {
+            columns: [
+                {
+                    stack: [
+                        { text: businessName.toUpperCase(), fontSize: 16, bold: true, color: '#0f766e' },
+                        { text: 'PERSONAL LOAN AGREEMENT', fontSize: 12, bold: true, color: '#1e293b', margin: [0, 4, 0, 0] },
+                        { text: `Agreement Version: ${agreementVersion}`, fontSize: 9, color: '#64748b', margin: [0, 2, 0, 0] }
+                    ]
+                },
+                {
+                    stack: [
+                        { text: `Date: ${fmtDate(snapshot.generatedAt || details.approvedAt || new Date())}`, fontSize: 9, alignment: 'right', color: '#64748b' },
+                        { text: 'Customized Agreement', fontSize: 9, alignment: 'right', bold: true, color: '#0f766e', margin: [0, 2, 0, 0] }
+                    ]
+                }
+            ],
+            margin: [0, 0, 0, 20]
+        },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.5, lineColor: '#0f766e' }] },
+        { text: '', margin: [0, 10, 0, 0] },
+
+        // Parties: Lender & Borrower
+        {
+            columns: [
+                {
+                    width: '50%',
+                    stack: [
+                        { text: 'LENDER DETAILS', fontSize: 10, bold: true, color: '#0f766e', margin: [0, 0, 0, 5] },
+                        { text: businessName, bold: true, fontSize: 10 },
+                        lender?.phone ? { text: `Phone: ${lender.phone}`, fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] } : null,
+                        lender?.email ? { text: `Email: ${lender.email}`, fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] } : null,
+                        lenderAddr ? { text: `Address: ${lenderAddr}`, fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] } : null,
+                    ].filter(Boolean)
+                },
+                {
+                    width: '50%',
+                    stack: [
+                        { text: 'BORROWER DETAILS', fontSize: 10, bold: true, color: '#0f766e', margin: [0, 0, 0, 5] },
+                        { text: details.borrowerName || 'N/A', bold: true, fontSize: 10 },
+                        { text: `Phone: ${details.borrowerPhone || 'N/A'}`, fontSize: 9, color: '#334155', margin: [0, 2, 0, 0] },
+                    ]
+                }
+            ],
+            margin: [0, 10, 0, 15]
+        },
+
+        // Loan Terms Table
+        { text: '1. LOAN & REPAYMENT TERMS', fontSize: 11, bold: true, color: '#0f766e', margin: [0, 10, 0, 6] },
+        {
+            table: {
+                widths: ['35%', '65%'],
+                body: [
+                    [{ text: 'Principal Loan Amount', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: fmt(details.loanAmount), bold: true, fontSize: 9 }],
+                    [{ text: 'Interest Type', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: `${details.interestType || 'Simple'} ${details.interestRate ? `(${details.interestRate}%)` : ''} ${details.interestAmount ? `(Rs. ${details.interestAmount})` : ''}`, fontSize: 9 }],
+                    [{ text: 'Interest Period', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: details.interestPeriod || 'monthly', fontSize: 9 }],
+                    [{ text: 'Loan Tenure', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: `${details.tenureValue} ${details.tenureUnit || 'months'}`, fontSize: 9 }],
+                    [{ text: 'Repayment Amount', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: `${fmt(details.repaymentAmount)} (${details.repaymentFrequency || 'monthly'})`, bold: true, fontSize: 9 }],
+                    [{ text: 'Start Date', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: fmtDate(details.startDate), fontSize: 9 }],
+                    [{ text: 'First Payment Date', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: fmtDate(details.firstPaymentDate), fontSize: 9 }],
+                    [{ text: 'Foreclosure Policy', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: foreclosurePolicyStr, fontSize: 9 }],
+                    ...(details.gracePeriodDays ? [[{ text: 'Grace Period', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: `${details.gracePeriodDays} days`, fontSize: 9 }]] : []),
+                    ...(details.lateFeeType && details.lateFeeType !== 'none' ? [[{ text: 'Late Payment Fee', bold: true, fontSize: 9, fillColor: '#f8fafc' }, { text: details.lateFeeType === 'fixed' ? `Rs. ${details.lateFeeValue} (fixed)` : `${details.lateFeeValue}% after grace`, fontSize: 9 }]] : []),
+                ]
+            },
+            layout: {
+                hLineWidth: () => 0.5,
+                vLineWidth: () => 0.5,
+                hLineColor: () => '#e2e8f0',
+                vLineColor: () => '#e2e8f0',
+                paddingTop: () => 4,
+                paddingBottom: () => 4,
+            },
+            margin: [0, 0, 0, 15]
+        },
+
+        // Additional Agreed Terms (if present)
+        ...(details.additionalAgreedTerms ? [
+            { text: '2. ADDITIONAL AGREED TERMS', fontSize: 11, bold: true, color: '#0f766e', margin: [0, 5, 0, 6] },
+            {
+                table: {
+                    widths: ['100%'],
+                    body: [
+                        [{ text: details.additionalAgreedTerms, fontSize: 9, color: '#1e293b', lineHeight: 1.3, fillColor: '#f8fafc' }]
+                    ]
+                },
+                layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#cbd5e1',
+                    vLineColor: () => '#cbd5e1',
+                    paddingTop: () => 8,
+                    paddingBottom: () => 8,
+                    paddingLeft: () => 10,
+                    paddingRight: () => 10,
+                },
+                margin: [0, 0, 0, 15]
+            }
+        ] : []),
+
+        // KEY LEGAL TERMS
+        { text: `${details.additionalAgreedTerms ? '3' : '2'}. KEY LEGAL TERMS`, fontSize: 11, bold: true, color: '#0f766e', margin: [0, 5, 0, 6] },
+        {
+            ul: [
+                { text: 'The borrower agrees to repay the loan in accordance with the agreed schedule.', fontSize: 9, margin: [0, 2, 0, 2] },
+                { text: 'Default in payments may incur late charges and legal recourse as permitted by law.', fontSize: 9, margin: [0, 2, 0, 2] },
+                { text: 'Foreclosure terms are governed strictly as specified in this agreement.', fontSize: 9, margin: [0, 2, 0, 2] },
+                { text: 'Standard platform policies, dispute resolution, and lender rights remain fully binding.', fontSize: 9, margin: [0, 2, 0, 2] }
+            ],
+            margin: [10, 0, 0, 8]
+        },
+        {
+            text: [
+                { text: 'For institutional terms, dispute resolution, and regulatory disclosures, review the ', fontSize: 9, color: '#475569' },
+                { text: 'Legal Center', link: legalCenterUrl, color: '#0f766e', decoration: 'underline', bold: true, fontSize: 9 },
+                { text: '.', fontSize: 9, color: '#475569' }
+            ],
+            margin: [0, 0, 0, 15]
+        },
+
+        // BORROWER DECLARATION
+        { text: `${details.additionalAgreedTerms ? '4' : '3'}. BORROWER DECLARATION`, fontSize: 11, bold: true, color: '#0f766e', margin: [0, 5, 0, 6] },
+        {
+            text: 'I confirm that I have read, understood, and agreed to all the terms, repayment obligations, and legal policies outlined in this agreement.',
+            fontSize: 9,
+            italics: true,
+            color: '#334155',
+            margin: [0, 0, 0, 25]
+        },
+
+        // SIGNATURES
+        {
+            columns: [
+                {
+                    width: '50%',
+                    stack: [
+                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 180, y2: 0, lineWidth: 0.5, lineColor: '#94a3b8' }] },
+                        { text: 'Borrower Signature', fontSize: 9, color: '#64748b', margin: [0, 5, 0, 0] },
+                        { text: details.borrowerName || 'Borrower', fontSize: 10, bold: true, margin: [0, 3, 0, 0] }
+                    ]
+                },
+                {
+                    width: '50%',
+                    stack: [
+                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 180, y2: 0, lineWidth: 0.5, lineColor: '#94a3b8' }] },
+                        { text: 'Authorized Signatory', fontSize: 9, color: '#64748b', margin: [0, 5, 0, 0] },
+                        { text: `For ${businessName}`, fontSize: 10, bold: true, margin: [0, 3, 0, 0] }
+                    ],
+                    alignment: 'right'
+                }
+            ],
+            margin: [0, 15, 0, 0]
+        }
+    ];
+
+    const docDefinition = {
+        pageSize: 'A4',
+        pageMargins: [40, 40, 40, 40],
+        content,
+        defaultStyle: { font: 'Roboto' }
+    };
+
+    return printer.createPdfKitDocument(docDefinition);
+};
+
+const NON_TECH_CATEGORY_LABELS = {
+    gold_jewellery: 'GOLD / JEWELLERY COLLATERAL',
+    vehicles: 'VEHICLE COLLATERAL',
+    property_documents: 'PROPERTY / PROPERTY DOCUMENTS COLLATERAL',
+    machinery_equipment: 'MACHINERY / EQUIPMENT COLLATERAL',
+    other: 'OTHER COLLATERAL',
+};
+
+/**
+ * Generate Generic Collateral Security Loan Agreement PDF
+ * Strictly enforces five blank printable fields for every technological collateral item
+ * and keeps all signature, signing-date, and witness fields blank for manual execution.
+ */
+const generateCollateralAgreementPDF = async (agreement, loan, customer, lender) => {
+    const businessName = lender?.businessName || lender?.ownerName || 'MoneyLender';
+    const lenderContactName = lender?.ownerName || businessName;
+    const borrowerFullName = [customer?.firstName, customer?.lastName].filter(Boolean).join(' ') || 'Borrower';
+
+    const formatAddress = (addr) => {
+        if (!addr) return 'N/A';
+        if (typeof addr === 'string') return addr || 'N/A';
+        const parts = [addr.street, addr.city, addr.state, addr.pincode || addr.zipCode].filter(Boolean);
+        return parts.length ? parts.join(', ') : 'N/A';
+    };
+
+    const fmt = (n) => `Rs. ${Number(n || 0).toLocaleString('en-IN')}`;
+    const fmtDate = (d) =>
+        d
+            ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+            : 'N/A';
+
+    const dueDate =
+        loan?.endDate ||
+        (loan?.startDate && loan?.loanDurationMonths
+            ? new Date(new Date(loan.startDate).setMonth(new Date(loan.startDate).getMonth() + Number(loan.loanDurationMonths)))
+            : null);
+
+    const foreclosurePolicyStr = (() => {
+        const p = loan?.foreclosurePolicy || 'WITHOUT_DISCOUNT';
+        if (p === 'NOT_ALLOWED') return 'Not Allowed';
+        if (p === 'WITHOUT_DISCOUNT') return 'Allowed - No Discount';
+        if (p === 'MANUAL_DISCOUNT') return 'Manual Discount Allowed';
+        return p;
+    })();
+
+    const items = Array.isArray(agreement?.collateralItems) ? agreement.collateralItems : [];
+
+    // Category-aware collateral renderer
+    const renderCollateralBlock = (item, index) => {
+        if (item.category === 'technological') {
+            // CRITICAL: Every technological item renders the exact 5 blank fields regardless of deviceType.
+            return {
+                unbreakable: true,
+                table: {
+                    widths: ['*'],
+                    body: [[
+                        {
+                            stack: [
+                                {
+                                    text:
+                                        items.length > 1
+                                            ? `TECHNOLOGICAL ITEM HELD AS COLLATERAL (ITEM ${index + 1})`
+                                            : 'TECHNOLOGICAL ITEM HELD AS COLLATERAL',
+                                    fontSize: 7.5,
+                                    bold: true,
+                                    color: '#0f172a',
+                                    margin: [0, 0, 0, 5],
+                                },
+                                {
+                                    text: 'Brand / Model: ____________________________________________________________________________',
+                                    fontSize: 7.5,
+                                    color: '#1f2937',
+                                    margin: [0, 0, 0, 4],
+                                },
+                                {
+                                    text: 'Serial No.: _______________________________________________________________________________',
+                                    fontSize: 7.5,
+                                    color: '#1f2937',
+                                    margin: [0, 0, 0, 4],
+                                },
+                                {
+                                    text: 'Specifications: ____________________________________________________________________________',
+                                    fontSize: 7.5,
+                                    color: '#1f2937',
+                                    margin: [0, 0, 0, 4],
+                                },
+                                {
+                                    text: 'Condition / Accessories: ____________________________________________________________________',
+                                    fontSize: 7.5,
+                                    color: '#1f2937',
+                                    margin: [0, 0, 0, 4],
+                                },
+                                {
+                                    text: 'Estimated Collateral Value:   Rs. ________________________________________',
+                                    fontSize: 7.5,
+                                    color: '#1f2937',
+                                },
+                            ],
+                            margin: [8, 6, 8, 6],
+                            fillColor: '#f8fafc',
+                        },
+                    ]],
+                },
+                layout: {
+                    hLineWidth: () => 0.6,
+                    vLineWidth: () => 0.6,
+                    hLineColor: () => '#cbd5e1',
+                    vLineColor: () => '#cbd5e1',
+                },
+                margin: [0, 0, 0, 6],
+            };
+        }
+
+        const headingLabel = NON_TECH_CATEGORY_LABELS[item.category] || 'OTHER COLLATERAL';
+        return {
+            unbreakable: true,
+            table: {
+                widths: ['*'],
+                body: [[
+                    {
+                        stack: [
+                            {
+                                text: items.length > 1 ? `${headingLabel} (ITEM ${index + 1})` : headingLabel,
+                                fontSize: 7.5,
+                                bold: true,
+                                color: '#0f172a',
+                                margin: [0, 0, 0, 4],
+                            },
+                            {
+                                text: item.itemTitle
+                                    ? `Asset / Item Title: ${item.itemTitle}`
+                                    : 'Asset / Item Title: ________________________________________________________________________',
+                                fontSize: 7.5,
+                                color: '#1f2937',
+                                margin: [0, 0, 0, 3],
+                            },
+                            {
+                                text: item.description
+                                    ? `Identifying Particulars / Description: ${item.description}`
+                                    : 'Identifying Particulars / Description: ________________________________________________________',
+                                fontSize: 7.5,
+                                color: '#1f2937',
+                                lineHeight: 1.25,
+                                margin: [0, 0, 0, 3],
+                            },
+                            {
+                                text:
+                                    item.estimatedValue !== null && item.estimatedValue !== undefined
+                                        ? `Estimated Value: ${fmt(item.estimatedValue)}`
+                                        : 'Estimated Value: Rs. ________________________________________',
+                                fontSize: 7.5,
+                                color: '#1f2937',
+                            },
+                        ],
+                        margin: [8, 6, 8, 6],
+                        fillColor: '#f8fafc',
+                    },
+                ]],
+            },
+            layout: {
+                hLineWidth: () => 0.6,
+                vLineWidth: () => 0.6,
+                hLineColor: () => '#cbd5e1',
+                vLineColor: () => '#cbd5e1',
+            },
+            margin: [0, 0, 0, 6],
+        };
+    };
+
+    const docDefinition = {
+        pageSize: 'A4',
+        pageMargins: [28, 36, 28, 24],
+        footer: (currentPage, pageCount) => ({
+            margin: [28, 0, 28, 8],
+            columns: [
+                {
+                    text: `${agreement.agreementNumber}  |  Loan ${loan.loanNumber}`,
+                    fontSize: 7,
+                    color: '#6b7280',
+                },
+                {
+                    text: `Page ${currentPage} of ${pageCount}`,
+                    fontSize: 7,
+                    color: '#6b7280',
+                    alignment: 'right',
+                },
+            ],
+        }),
+        header: {
+            margin: [28, 12, 28, 0],
+            columns: [
+                { text: businessName.toUpperCase(), fontSize: 10, bold: true, color: '#0d9488' },
+                { text: 'COLLATERAL SECURITY LOAN AGREEMENT', fontSize: 9.5, bold: true, color: '#111827', alignment: 'right' },
+            ],
+        },
+        content: [
+            {
+                canvas: [{ type: 'rect', x: 0, y: 0, w: 539, h: 1.5, color: '#0d9488' }],
+                margin: [0, 0, 0, 6],
+            },
+
+            // 1. AGREEMENT DETAILS
+            { text: 'AGREEMENT DETAILS', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+            {
+                table: {
+                    widths: ['*', '*', '*', '*'],
+                    body: [
+                        [
+                            { text: 'Agreement No.', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: agreement.agreementNumber, fontSize: 7, bold: true, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                            { text: 'Loan Number', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: loan.loanNumber || 'N/A', fontSize: 7, bold: true, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                        ],
+                        [
+                            { text: 'Agreement Date', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: fmtDate(agreement.agreementDate), fontSize: 7, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                            { text: 'Place / Due Date', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: `${agreement.placeOfAgreement || 'N/A'}  |  ${fmtDate(dueDate)}`, fontSize: 7, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                        ],
+                    ],
+                },
+                layout: {
+                    fillColor: (i) => (i % 2 === 0 ? '#f9fafb' : null),
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#e5e7eb',
+                    vLineColor: () => '#e5e7eb',
+                },
+                margin: [0, 0, 0, 6],
+            },
+
+            // 2. LENDER & BORROWER
+            { text: 'LENDER & BORROWER', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+            {
+                table: {
+                    widths: ['*', 6, '*'],
+                    body: [[
+                        {
+                            stack: [
+                                { text: 'LENDER', fontSize: 7, bold: true, color: '#0d9488', margin: [0, 0, 0, 2] },
+                                { text: businessName, fontSize: 8.5, bold: true, color: '#111827', margin: [0, 0, 0, 1] },
+                                { text: `Ph: ${lender?.phone || 'N/A'}  |  ${lender?.email || 'N/A'}`, fontSize: 7, color: '#4b5563', margin: [0, 0, 0, 1] },
+                                { text: `Address: ${formatAddress(lender?.address)}`, fontSize: 7, color: '#4b5563' },
+                            ],
+                            fillColor: '#f0fdfa',
+                            margin: [6, 5, 6, 5],
+                        },
+                        { text: '', border: [false, false, false, false] },
+                        {
+                            stack: [
+                                { text: 'BORROWER', fontSize: 7, bold: true, color: '#6b7280', margin: [0, 0, 0, 2] },
+                                { text: borrowerFullName, fontSize: 8.5, bold: true, color: '#111827', margin: [0, 0, 0, 1] },
+                                { text: `Ph: ${customer?.phone || 'N/A'}  |  ${customer?.email || 'N/A'}`, fontSize: 7, color: '#4b5563', margin: [0, 0, 0, 1] },
+                                { text: `Address: ${formatAddress(customer?.address)}`, fontSize: 7, color: '#4b5563' },
+                            ],
+                            fillColor: '#f9fafb',
+                            margin: [6, 5, 6, 5],
+                        },
+                    ]],
+                },
+                layout: {
+                    hLineWidth: () => 0.6,
+                    vLineWidth: (i) => (i === 1 || i === 2 ? 0 : 0.6),
+                    hLineColor: () => '#d1d5db',
+                    vLineColor: () => '#d1d5db',
+                    paddingLeft: () => 0,
+                    paddingRight: () => 0,
+                    paddingTop: () => 0,
+                    paddingBottom: () => 0,
+                },
+                margin: [0, 0, 0, 6],
+            },
+
+            // 3. KEY LOAN TERMS
+            { text: 'KEY LOAN TERMS', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+            {
+                table: {
+                    widths: ['*', '*', '*', '*'],
+                    body: [
+                        [
+                            { text: 'Principal Amount', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: fmt(loan.principal), fontSize: 7, bold: true, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                            { text: 'Interest Rate', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: `${loan.monthlyInterestRate}%/mo (${loan.interestType === 'compound' ? 'Compound' : 'Simple'})`, fontSize: 7, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                        ],
+                        [
+                            { text: 'Tenure', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: `${loan.loanDurationMonths} Months`, fontSize: 7, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                            { text: 'Monthly Instalment', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: fmt(loan.monthlyEMI), fontSize: 7, bold: true, color: '#0d9488', alignment: 'right', margin: [0, 3, 4, 3] },
+                        ],
+                        [
+                            { text: 'Start Date', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: fmtDate(loan.startDate), fontSize: 7, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                            { text: 'Total Payable', fontSize: 7, color: '#4b5563', margin: [4, 3, 0, 3] },
+                            { text: fmt(loan.totalAmountPayable), fontSize: 7, bold: true, color: '#111827', alignment: 'right', margin: [0, 3, 4, 3] },
+                        ],
+                    ],
+                },
+                layout: {
+                    fillColor: (i) => (i % 2 === 0 ? '#f9fafb' : null),
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#e5e7eb',
+                    vLineColor: () => '#e5e7eb',
+                },
+                margin: [0, 0, 0, 6],
+            },
+
+            // 4. COLLATERAL / SECURITY DETAILS
+            { text: 'COLLATERAL / SECURITY DETAILS', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+            ...items.map((item, idx) => renderCollateralBlock(item, idx)),
+
+            // 5. TERMS & CONDITIONS
+            { text: 'TERMS & CONDITIONS', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+            {
+                unbreakable: true,
+                table: {
+                    widths: ['*'],
+                    body: [[
+                        {
+                            stack: [
+                                {
+                                    ol: [
+                                        'Ownership & Authority: Borrower confirms sole lawful ownership of each collateral / security item and authority to pledge it free of encumbrances.',
+                                        'Repayment Obligations: Borrower agrees to repay Principal, interest, and monthly instalments on the due dates in Key Loan Terms.',
+                                        `Prepayment Terms: Early settlement is governed by the agreed loan policy (${foreclosurePolicyStr}).`,
+                                        'Default & Written Notice: Upon default, Lender shall issue written notice and comply with applicable statutory notice and legal requirements before enforcement.',
+                                        'Lawful Realisation & Surplus: Any lawful realisation of collateral proceeds applies strictly to outstanding dues, with any surplus returned to the Borrower.',
+                                        'No Automatic Ownership Transfer: Default does not automatically transfer ownership of any collateral / security item to the Lender.',
+                                        'Written Amendments: Changes to this agreement require mutual written consent signed by both parties.',
+                                        'Compliance & Legal Review Notice: Subject to applicable stamp duty and money-lending laws; review with legal counsel before commercial execution.',
+                                    ],
+                                    fontSize: 6.8,
+                                    color: '#374151',
+                                    lineHeight: 1.25,
+                                    margin: [2, 0, 0, 0],
+                                },
+                            ],
+                            margin: [8, 5, 8, 5],
+                            fillColor: '#fafafa',
+                        },
+                    ]],
+                },
+                layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0.5,
+                    hLineColor: () => '#d1d5db',
+                    vLineColor: () => '#d1d5db',
+                },
+                margin: [0, 0, 0, 8],
+            },
+
+            // 6. LENDER & BORROWER SIGNATURES (All signature & signing-date fields remain blank)
+            {
+                unbreakable: true,
+                columns: [
+                    {
+                        width: '48%',
+                        stack: [
+                            { text: 'LENDER SIGNATURE', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+                            { text: `Name: ${lenderContactName} (${businessName})`, fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 12] },
+                            { text: 'Signature: ______________________________', fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 6] },
+                            { text: 'Signing Date: ___________________________', fontSize: 7.5, color: '#374151' },
+                        ],
+                    },
+                    { width: '4%', text: '' },
+                    {
+                        width: '48%',
+                        stack: [
+                            { text: 'BORROWER SIGNATURE', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 3] },
+                            { text: `Name: ${borrowerFullName}`, fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 12] },
+                            { text: 'Signature: ______________________________', fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 6] },
+                            { text: 'Signing Date: ___________________________', fontSize: 7.5, color: '#374151' },
+                        ],
+                    },
+                ],
+                margin: [0, 2, 0, 10],
+            },
+
+            // 7. WITNESS (OPTIONAL) — All fields blank
+            {
+                unbreakable: true,
+                stack: [
+                    { text: 'WITNESS (OPTIONAL)', fontSize: 8, bold: true, color: '#111827', margin: [0, 0, 0, 5] },
+                    {
+                        columns: [
+                            {
+                                width: '48%',
+                                stack: [
+                                    { text: 'Witness 1', fontSize: 7.5, bold: true, color: '#4b5563', margin: [0, 0, 0, 4] },
+                                    { text: 'Name: _________________________________', fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 8] },
+                                    { text: 'Signature: ______________________________', fontSize: 7.5, color: '#374151' },
+                                ],
+                            },
+                            { width: '4%', text: '' },
+                            {
+                                width: '48%',
+                                stack: [
+                                    { text: 'Witness 2', fontSize: 7.5, bold: true, color: '#4b5563', margin: [0, 0, 0, 4] },
+                                    { text: 'Name: _________________________________', fontSize: 7.5, color: '#374151', margin: [0, 0, 0, 8] },
+                                    { text: 'Signature: ______________________________', fontSize: 7.5, color: '#374151' },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        defaultStyle: { font: 'Roboto' },
+    };
+
+    return printer.createPdfKitDocument(docDefinition);
+};
+
 module.exports = {
     generateLoanAgreement,
+    generateCustomizedAgreement,
+    generateCollateralAgreementPDF,
     generateLoanStatement,
     generatePaymentReceipt,
     generateLoanClosureNOC,

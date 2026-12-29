@@ -10,13 +10,16 @@ import {
     FiClock,
     FiInfo,
     FiFileText,
-    FiEdit
+    FiEdit,
+    FiXCircle,
+    FiShield
 } from 'react-icons/fi';
 import {
     useLoan,
     useLoanAmortization,
     useApproveLoan,
     useForecloseLoan,
+    useCompleteLoan,
     useDownloadAgreement,
     useDownloadStatement,
     useDownloadNOC
@@ -27,10 +30,17 @@ import {
     useDeletePayment,
     useDownloadReceipt
 } from '../../hooks/usePayments';
-import { PageLoader } from '../../components/common/LoadingSpinner';
+import { SkeletonHandoff } from '../../components/common/SkeletonHandoff';
+import { LoanDetailsSkeleton } from '../../components/common/Skeletons';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { formatCurrency, formatDate, formatStatus, getStatusColor } from '../../utils/formatters';
 import toast from 'react-hot-toast';
+import AgreementModeModal from './CustomizedAgreement/AgreementModeModal';
+import CustomizedAgreementBuilder from './CustomizedAgreement/CustomizedAgreementBuilder';
+import {
+    useCollateralAgreements,
+    useDownloadCollateralAgreementPDF,
+} from '../../hooks/useCollateralAgreements';
 
 const LoanDetails = () => {
     const { id } = useParams();
@@ -42,12 +52,21 @@ const LoanDetails = () => {
     const downloadStatement = useDownloadStatement();
     const downloadNOC = useDownloadNOC();
     const forecloseLoan = useForecloseLoan();
+    const completeLoan = useCompleteLoan();
     const recordPayment = useRecordPayment();
     const deletePayment = useDeletePayment();
     const downloadReceipt = useDownloadReceipt();
+    const { data: collateralAgreements = [] } = useCollateralAgreements(
+        { loanId: id },
+        { enabled: Boolean(id) }
+    );
+    const downloadCollateralPdf = useDownloadCollateralAgreementPDF();
 
     const [activeTab, setActiveTab] = useState('overview');
     const [approveModal, setApproveModal] = useState(false);
+    const [completeModal, setCompleteModal] = useState(false);
+    const [agreementModeModal, setAgreementModeModal] = useState(false);
+    const [customizedBuilderModal, setCustomizedBuilderModal] = useState(false);
     const [paymentModal, setPaymentModal] = useState({ isOpen: false, emiItem: null });
     const [unpaidModal, setUnpaidModal] = useState({ isOpen: false, payment: null });
     const [forecloseModal, setForecloseModal] = useState({
@@ -68,11 +87,9 @@ const LoanDetails = () => {
 
 
 
-    if (loadingLoan || loadingSchedule || loadingPayments) {
-        return <PageLoader />;
-    }
+    const isLoanLoading = loadingLoan || loadingSchedule || loadingPayments;
 
-    if (!loan) {
+    if (!isLoanLoading && !loan) {
         return (
             <div className="text-center p-8">
                 <p className="text-gray-500">Loan not found</p>
@@ -87,8 +104,8 @@ const LoanDetails = () => {
     const { payments } = paymentsData || {};
 
     // Calculate derived stats
-    const paymentsReceivedCount = loan.paymentsReceived || 0;
-    const totalEmis = loan.loanDurationMonths;
+    const paymentsReceivedCount = loan?.paymentsReceived || 0;
+    const totalEmis = loan?.loanDurationMonths || 0;
     const nextDueEMI = schedule && schedule[paymentsReceivedCount];
     const isOverdue = nextDueEMI && new Date(nextDueEMI.dueDate) < new Date();
 
@@ -108,9 +125,7 @@ const LoanDetails = () => {
         }
     };
 
-    const handleApprove = () => {
-        setApproveModal(true);
-    };
+    const handleApprove = () => setApproveModal(true);
 
     const handleApproveConfirm = async () => {
         const toastId = toast.loading('Approving loan...');
@@ -120,6 +135,17 @@ const LoanDetails = () => {
             setApproveModal(false);
         } catch (error) {
             toast.error(error.message || 'Failed to approve loan', { id: toastId });
+        }
+    };
+
+    const handleCompleteConfirm = async () => {
+        const toastId = toast.loading('Marking loan as completed...');
+        try {
+            await completeLoan.mutateAsync(id);
+            toast.success('Loan marked as COMPLETED!', { id: toastId });
+            setCompleteModal(false);
+        } catch (error) {
+            toast.error(error?.response?.data?.message || 'Failed to complete loan', { id: toastId });
         }
     };
 
@@ -142,8 +168,17 @@ const LoanDetails = () => {
     };
 
     const handleForecloseConfirm = async () => {
-        const toastId = toast.loading('Processing early settlement...');
         const discountAmount = parseFloat(forecloseModal.discount) || 0;
+        if (discountAmount < 0) {
+            toast.error('Discount cannot be negative');
+            return;
+        }
+        if (discountAmount > loan.remainingBalance) {
+            toast.error(`Discount cannot exceed remaining balance (${formatCurrency(loan.remainingBalance)})`);
+            return;
+        }
+
+        const toastId = toast.loading('Processing early settlement...');
         const finalAmount = Math.max(0, loan.remainingBalance - discountAmount);
 
         try {
@@ -249,6 +284,8 @@ const LoanDetails = () => {
     };
 
     return (
+        <SkeletonHandoff isLoading={isLoanLoading} skeleton={<LoanDetailsSkeleton />}>
+        {loan && (
         <>
             <motion.div
                 initial="hidden"
@@ -286,55 +323,147 @@ const LoanDetails = () => {
                             </div>
                         </div>
                     </div>
-                    <div className="flex gap-2">
-                        {loan.status === 'pending_approval' && (
-                            <Link
-                                to={`/loans/${id}/edit`}
-                                className="btn btn-secondary gap-2"
-                            >
-                                <FiEdit className="w-4 h-4" />
-                                Edit
-                            </Link>
-                        )}
-                        {/* Approve button removed - handled by toggle */}
-                        {loan.status === 'active' && (
-                            <button
-                                className="btn btn-ghost text-error border border-error/20 hover:bg-error/10 gap-2"
-                                onClick={handleForeclose}
-                                disabled={forecloseLoan.isPending}
-                            >
-                                <FiClock className="w-4 h-4" />
-                                {forecloseLoan.isPending ? 'Settle...' : 'Foreclose'}
-                            </button>
-                        )}
-                        {loan.status === 'closed' && (
-                            <button
-                                className="btn btn-primary gap-2"
-                                onClick={() => downloadNOC.mutate(id)}
-                                disabled={downloadNOC.isPending}
-                            >
-                                <FiCheckCircle className="w-4 h-4" />
-                                {downloadNOC.isPending ? 'Generating...' : 'Download NOC'}
-                            </button>
-                        )}
-                        <button
-                            className="btn btn-secondary gap-2"
-                            onClick={() => downloadAgreement.mutate(id)}
-                            disabled={downloadAgreement.isPending}
+                <div className="flex flex-wrap items-center gap-2">
+                    {loan.status === 'pending_approval' && (
+                        <Link
+                            to={`/loans/${id}/edit`}
+                            className="btn btn-secondary rounded-full text-xs font-semibold px-4 py-2 gap-2 shadow-xs"
                         >
-                            <FiDownload className="w-4 h-4" />
-                            {downloadAgreement.isPending ? 'Generating...' : 'Agreement'}
-                        </button>
+                            <FiEdit className="w-3.5 h-3.5" />
+                            Edit
+                        </Link>
+                    )}
+                    {/* Complete loan — only when all EMIs paid and still active */}
+                    {loan.status === 'active' && paymentsReceivedCount >= totalEmis && (
                         <button
-                            className="btn btn-secondary gap-2"
-                            onClick={() => downloadStatement.mutate(id)}
-                            disabled={downloadStatement.isPending}
+                            className="btn btn-primary rounded-full text-xs font-semibold px-4 py-2 gap-2 shadow-xs"
+                            onClick={() => setCompleteModal(true)}
+                            disabled={completeLoan.isPending}
                         >
-                            <FiFileText className="w-4 h-4" />
-                            {downloadStatement.isPending ? 'Generating...' : 'Statement'}
+                            <FiCheckCircle className="w-3.5 h-3.5" />
+                            {completeLoan.isPending ? 'Completing...' : 'Mark Complete'}
                         </button>
-                    </div>
+                    )}
+                    {loan.status === 'active' && loan.foreclosurePolicy !== 'NOT_ALLOWED' && (
+                        <button
+                            className="btn btn-ghost text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-full text-xs font-semibold px-4 py-2 gap-2 transition-all active:scale-95"
+                            onClick={handleForeclose}
+                            disabled={forecloseLoan.isPending}
+                        >
+                            <FiClock className="w-3.5 h-3.5" />
+                            {forecloseLoan.isPending ? 'Settle...' : 'Foreclose'}
+                        </button>
+                    )}
+                    {loan.status === 'active' && loan.foreclosurePolicy === 'NOT_ALLOWED' && (
+                        <span className="flex items-center gap-1 text-xs text-gray-400 border border-hairline-light dark:border-hairline-dark rounded-full px-3.5 py-1.5 font-medium">
+                            <FiXCircle className="w-3.5 h-3.5" />
+                            Foreclosure Not Allowed
+                        </span>
+                    )}
+                    {(loan.status === 'closed' || loan.status === 'FORECLOSED' || loan.status === 'COMPLETED') && (
+                        <button
+                            className="btn btn-primary rounded-full text-xs font-semibold px-4 py-2 gap-2 shadow-xs"
+                            onClick={() => downloadNOC.mutate(id)}
+                            disabled={downloadNOC.isPending}
+                        >
+                            <FiCheckCircle className="w-3.5 h-3.5" />
+                            {downloadNOC.isPending ? 'Generating...' : 'Download NOC'}
+                        </button>
+                    )}
+                    <button
+                        className="btn btn-secondary rounded-full text-xs font-semibold px-4 py-2 gap-2 border border-hairline-light dark:border-hairline-dark shadow-xs"
+                        onClick={() => {
+                            const hasExistingAgreement = Boolean(
+                                loan?.agreementSnapshot?.agreementVersion || loan?.agreementGeneratedAt
+                            );
+                            if (hasExistingAgreement) {
+                                downloadAgreement.mutate(id);
+                            } else {
+                                setAgreementModeModal(true);
+                            }
+                        }}
+                        disabled={downloadAgreement.isPending}
+                    >
+                        <FiDownload className="w-3.5 h-3.5" />
+                        {downloadAgreement.isPending ? 'Generating...' : 'Agreement'}
+                    </button>
+                    <button
+                        className="btn btn-secondary rounded-full text-xs font-semibold px-4 py-2 gap-2 border border-hairline-light dark:border-hairline-dark shadow-xs"
+                        onClick={() => downloadStatement.mutate(id)}
+                        disabled={downloadStatement.isPending}
+                    >
+                        <FiFileText className="w-3.5 h-3.5" />
+                        {downloadStatement.isPending ? 'Generating...' : 'Statement'}
+                    </button>
+                    <Link
+                        to={`/loans/${id}/collateral-agreement`}
+                        className="btn btn-secondary rounded-full text-xs font-semibold px-4 py-2 gap-2 border border-hairline-light dark:border-hairline-dark shadow-xs"
+                    >
+                        <FiShield className="w-3.5 h-3.5 text-teal-600" />
+                        Collateral Agreement
+                    </Link>
                 </div>
+                </div>
+
+                {/* Saved Collateral Agreements for this Loan */}
+                {collateralAgreements.length > 0 && (
+                    <div className="card p-4 border border-hairline-light dark:border-hairline-dark space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                                <FiShield className="w-4 h-4 text-teal-600" />
+                                <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                                    Collateral Security Agreements ({collateralAgreements.length})
+                                </h2>
+                            </div>
+                            <Link
+                                to={`/loans/${id}/collateral-agreement`}
+                                className="text-xs font-semibold text-teal-600 hover:text-teal-700"
+                            >
+                                + New Collateral Agreement
+                            </Link>
+                        </div>
+                        <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
+                            {collateralAgreements.map((ca) => (
+                                <div
+                                    key={ca._id}
+                                    className="px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap bg-white dark:bg-surface-elevated text-xs"
+                                >
+                                    <div>
+                                        <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                            {ca.agreementNumber}
+                                        </span>
+                                        <span className="text-gray-500 ml-2">
+                                            • {formatDate(ca.agreementDate)} • {ca.placeOfAgreement} •{' '}
+                                            {ca.collateralItems?.length || 0} item(s)
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Link
+                                            to={`/collateral-agreements/${ca._id}`}
+                                            className="btn btn-secondary btn-sm rounded-lg text-xs"
+                                        >
+                                            Preview / Print
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                downloadCollateralPdf.mutate({
+                                                    id: ca._id,
+                                                    agreementNumber: ca.agreementNumber,
+                                                })
+                                            }
+                                            disabled={downloadCollateralPdf.isPending}
+                                            className="btn btn-primary btn-sm rounded-lg text-xs gap-1"
+                                        >
+                                            <FiDownload className="w-3.5 h-3.5" />
+                                            PDF
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Quick Stats */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -395,7 +524,6 @@ const LoanDetails = () => {
                                 `}
                             >
                                 {tab}
-                                {/* Active indicator */}
                                 {activeTab === tab && (
                                     <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full" />
                                 )}
@@ -421,6 +549,9 @@ const LoanDetails = () => {
                                     <div className="text-gray-500">Start Date</div>
                                     <div className="font-medium">{formatDate(loan.startDate)}</div>
 
+                                    <div className="text-gray-500">End Date</div>
+                                    <div className="font-medium">{formatDate(loan.endDate)}</div>
+
                                     <div className="text-gray-500">Total Payable</div>
                                     <div className="font-medium">{formatCurrency(loan.totalAmountPayable)}</div>
 
@@ -429,6 +560,24 @@ const LoanDetails = () => {
 
                                     <div className="text-gray-500">EMI Amount</div>
                                     <div className="font-medium">{formatCurrency(loan.monthlyEMI)}</div>
+
+                                    <div className="text-gray-500">Grace Period</div>
+                                    <div className="font-medium">{loan.gracePeriodDays ?? 0} days</div>
+
+                                    <div className="text-gray-500">Late Fee</div>
+                                    <div className="font-medium">
+                                        {loan.lateFeeType === 'fixed' && `₹${loan.lateFeeValue} fixed`}
+                                        {loan.lateFeeType === 'percentage' && `${loan.lateFeeValue}% of EMI`}
+                                        {(!loan.lateFeeType || loan.lateFeeType === 'none') && 'None'}
+                                    </div>
+
+                                    <div className="text-gray-500">Foreclosure</div>
+                                    <div className="font-medium">
+                                        {loan.foreclosurePolicy === 'NOT_ALLOWED' && <span className="text-red-500">Not Allowed</span>}
+                                        {loan.foreclosurePolicy === 'WITHOUT_DISCOUNT' && <span className="text-blue-600">Allowed (Full Balance)</span>}
+                                        {loan.foreclosurePolicy === 'MANUAL_DISCOUNT' && <span className="text-teal-600">Allowed (Discount Possible)</span>}
+                                        {!loan.foreclosurePolicy && <span className="text-gray-400">—</span>}
+                                    </div>
                                 </div>
                             </div>
 
@@ -562,10 +711,11 @@ const LoanDetails = () => {
                             </table>
                         </div>
                     )}
+
                 </div>
             </motion.div>
 
-            {/* Approve Loan Modal */}
+
             <ConfirmModal
                 isOpen={approveModal}
                 onClose={() => setApproveModal(false)}
@@ -573,6 +723,17 @@ const LoanDetails = () => {
                 title="Approve Loan"
                 message="Are you sure you want to approve this loan? This will change the status to Active."
                 confirmText="Approve"
+                type="info"
+            />
+
+            {/* Mark Loan as Complete Modal */}
+            <ConfirmModal
+                isOpen={completeModal}
+                onClose={() => setCompleteModal(false)}
+                onConfirm={handleCompleteConfirm}
+                title="Mark Loan as Completed"
+                message={`All ${totalEmis} EMIs have been paid. Mark this loan as COMPLETED and generate the NOC?`}
+                confirmText="Complete Loan"
                 type="info"
             />
 
@@ -586,6 +747,7 @@ const LoanDetails = () => {
                 confirmText="Mark as Paid"
                 type="info"
             />
+
 
             {/* Mark as Unpaid Modal */}
             <ConfirmModal
@@ -787,7 +949,7 @@ const LoanDetails = () => {
                             <label className="label">Settlement Discount (optional)</label>
                             <input
                                 type="number"
-                                className="input"
+                                className={`input ${parseFloat(forecloseModal.discount) > loan.remainingBalance ? 'border-rose-500 focus:border-rose-500' : ''}`}
                                 min="0"
                                 max={loan.remainingBalance}
                                 step="0.01"
@@ -795,7 +957,15 @@ const LoanDetails = () => {
                                 onChange={(e) => setForecloseModal({ ...forecloseModal, discount: e.target.value })}
                                 placeholder="Enter discount amount"
                             />
-                            <p className="text-xs text-gray-500 mt-1">Reduce the final settlement by this amount</p>
+                            {parseFloat(forecloseModal.discount) > loan.remainingBalance ? (
+                                <p className="text-xs text-rose-500 font-medium mt-1">
+                                    Discount cannot exceed remaining balance ({formatCurrency(loan.remainingBalance)})
+                                </p>
+                            ) : parseFloat(forecloseModal.discount) < 0 ? (
+                                <p className="text-xs text-rose-500 font-medium mt-1">Discount cannot be negative</p>
+                            ) : (
+                                <p className="text-xs text-gray-500 mt-1">Reduce the final settlement by this amount</p>
+                            )}
                         </div>
 
                         {/* Notes */}
@@ -833,7 +1003,31 @@ const LoanDetails = () => {
                 </div>
             )}
 
+            {/* Agreement Selection and Customized Builder Modals */}
+            <AgreementModeModal
+                isOpen={agreementModeModal}
+                onClose={() => setAgreementModeModal(false)}
+                hasExistingAgreement={Boolean(loan?.agreementSnapshot?.agreementVersion || loan?.agreementGeneratedAt)}
+                isStandardLoading={downloadAgreement.isPending}
+                onSelectStandard={() => {
+                    setAgreementModeModal(false);
+                    downloadAgreement.mutate(id);
+                }}
+                onSelectCustomized={() => {
+                    setAgreementModeModal(false);
+                    setCustomizedBuilderModal(true);
+                }}
+            />
+
+            <CustomizedAgreementBuilder
+                isOpen={customizedBuilderModal}
+                onClose={() => setCustomizedBuilderModal(false)}
+                loan={loan}
+            />
+
         </>
+        )}
+        </SkeletonHandoff>
 
     );
 };

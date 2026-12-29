@@ -7,6 +7,58 @@ module.exports = {
         COMPLETED: 'completed',
         DEFAULTED: 'defaulted',
         CLOSED: 'closed',
+        FORECLOSED: 'foreclosed',
+        CANCELLED: 'cancelled',
+    },
+
+    LOAN_COMPLETION_TYPE: {
+        COMPLETED: 'completed',
+        FORECLOSED: 'foreclosed',
+    },
+
+    FORECLOSURE_POLICY: {
+        NOT_ALLOWED: 'NOT_ALLOWED',
+        WITHOUT_DISCOUNT: 'WITHOUT_DISCOUNT',
+        MANUAL_DISCOUNT: 'MANUAL_DISCOUNT',
+    },
+
+    LATE_FEE_TYPE: {
+        NONE: 'none',
+        FIXED: 'fixed',
+        PERCENTAGE: 'percentage',
+    },
+
+    INTEREST_CALC_TYPE: {
+        SIMPLE: 'SIMPLE',
+        FLAT: 'FLAT',
+        REDUCING_BALANCE: 'REDUCING_BALANCE',
+    },
+
+    LOAN_STAGE: {
+        UPCOMING: 'upcoming',
+        DUE_TODAY: 'due_today',
+        GRACE: 'grace',
+        OVERDUE: 'overdue',
+        DEFAULT: 'default',
+    },
+
+    LEGAL_POLICY_TYPE: {
+        TERMS: 'terms',
+        LOAN_AGREEMENT: 'loanAgreement',
+        INTEREST: 'interest',
+        EMI_PAYMENT: 'emiPayment',
+        FORECLOSURE: 'foreclosure',
+        DEFAULT_OVERDUE: 'defaultOverdue',
+        PRIVACY: 'privacy',
+        CONTACT: 'contact',
+    },
+
+    DISCOUNT_REASON: {
+        MANUAL: 'Manual',
+        LOYAL_CUSTOMER: 'Loyal Customer',
+        MEDICAL_EMERGENCY: 'Medical Emergency',
+        FESTIVAL_OFFER: 'Festival Offer',
+        OTHER: 'Other',
     },
 
     // Customer status options
@@ -22,6 +74,8 @@ module.exports = {
         BANK_TRANSFER: 'bank_transfer',
         UPI: 'upi',
         CHEQUE: 'cheque',
+        IMPS: 'imps',
+        NEFT: 'neft',
         OTHER: 'other',
     },
 
@@ -57,6 +111,32 @@ module.exports = {
         ARCHIVED: 'archived',
     },
 
+    // Agreement types
+    AGREEMENT_TYPE: {
+        STANDARD: 'STANDARD',
+        CUSTOMIZED: 'CUSTOMIZED',
+    },
+
+    CUSTOM_INTEREST_TYPE: {
+        FIXED_AMOUNT: 'fixed_amount',
+        PERCENTAGE: 'percentage',
+        SIMPLE: 'simple',
+        OTHER: 'other',
+    },
+
+    CUSTOM_REPAYMENT_FREQUENCY: {
+        MONTHLY: 'monthly',
+        WEEKLY: 'weekly',
+        OTHER: 'other',
+    },
+
+    INTEREST_PERIOD: {
+        MONTHLY: 'monthly',
+        YEARLY: 'yearly',
+        ONE_TIME: 'one_time',
+        OTHER: 'other',
+    },
+
     // Pagination defaults
     PAGINATION: {
         DEFAULT_PAGE: 1,
@@ -64,3 +144,4 @@ module.exports = {
         MAX_LIMIT: 100,
     },
 };
+
